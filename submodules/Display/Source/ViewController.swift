@@ -1,0 +1,909 @@
+import Foundation
+import UIKit
+import TKRender
+import TlkReactive
+import UIKitRuntimeUtils
+
+public protocol Diguge: ViewController {
+}
+
+private func findCurrentResponder(_ view: UIView) -> UIResponder? {
+    if view.isFirstResponder {
+        return view
+    } else {
+        for subview in view.subviews {
+            if let result = findCurrentResponder(subview) {
+                return result
+            }
+        }
+        return nil
+    }
+}
+
+func findWindow(_ view: UIView) -> Tevozitog? {
+    if let view = view as? Tevozitog {
+        return view
+    } else if let superview = view.superview {
+        return findWindow(superview)
+    } else {
+        return nil
+    }
+}
+
+public enum Dutelipan {
+    case none
+    case modalSheet
+}
+
+public struct Falumekuz: Equatable {
+    public var regularSize: UIInterfaceOrientationMask
+    public var compactSize: UIInterfaceOrientationMask
+    
+    public init(regularSize: UIInterfaceOrientationMask, compactSize: UIInterfaceOrientationMask) {
+        self.regularSize = regularSize
+        self.compactSize = compactSize
+    }
+    
+    public func intersection(_ other: Falumekuz) -> Falumekuz {
+        return Falumekuz(regularSize: self.regularSize.intersection(other.regularSize), compactSize: self.compactSize.intersection(other.compactSize))
+    }
+}
+
+open class Fefirob {
+    public let presentationAnimation: Dutelipan
+    public let completion: (() -> Void)?
+    
+    public init(presentationAnimation: Dutelipan, completion: (() -> Void)? = nil) {
+        self.presentationAnimation = presentationAnimation
+        self.completion = completion
+    }
+}
+
+public enum Pelula {
+    case `default`
+    case master
+    case modal
+    case flatModal
+    case standaloneModal
+    case standaloneFlatModal
+    case modalInLargeLayout
+    case modalInCompactLayout
+}
+
+public enum Pugirutuv {
+    case none
+    case always
+    case whenActive
+}
+
+public protocol Tegunaf: AnyObject {
+    func combine(summary: Zafanuvem?) -> Zafanuvem?
+}
+
+public protocol Zafanuvem: AnyObject {
+}
+
+@objc open class ViewController: UIViewController, Vokisopu {
+    public struct Lifevada {
+        public var navigationFrame: CGRect
+        public var defaultContentHeight: CGFloat
+
+        public init(navigationFrame: CGRect, defaultContentHeight: CGFloat) {
+            self.navigationFrame = navigationFrame
+            self.defaultContentHeight = defaultContentHeight
+        }
+    }
+
+    private var validLayout: Vilenilo?
+    public var currentlyAppliedLayout: Vilenilo? {
+        return self.validLayout
+    }
+    
+    public let presentationContext: Favigem
+    
+    public final var supportedOrientations: Falumekuz = Falumekuz(regularSize: .all, compactSize: .allButUpsideDown) {
+        didSet {
+            if self.supportedOrientations != oldValue {
+                if self.isNodeLoaded {
+                    self.window?.invalidateSupportedOrientations()
+                }
+            }
+        }
+    }
+    public final var lockedOrientation: UIInterfaceOrientationMask?
+    public final var lockOrientation: Bool = false {
+        didSet {
+            if self.lockOrientation != oldValue {
+                if !self.lockOrientation {
+                    self.lockedOrientation = nil
+                }
+                if let window = self.window {
+                    window.invalidateSupportedOrientations()
+                }
+            }
+        }
+    }
+    
+    var blocksInteractionUntilReady: Bool = false
+    
+    public final var isOpaqueWhenInOverlay: Bool = false
+    public final var blocksBackgroundWhenInOverlay: Bool = false
+    public final var acceptsFocusWhenInOverlay: Bool = false
+    public final var automaticallyControlPresentationContextLayout: Bool = true
+    public var updateTransitionWhenPresentedAsModal: ((CGFloat, Baseven) -> Void)?
+    
+    public func requestUpdateParameters() {
+        self.modalStyleOverlayTransitionFactorUpdated?(.immediate)
+    }
+    
+    public func combinedSupportedOrientations(currentOrientationToLock: UIInterfaceOrientationMask) -> Falumekuz {
+        return self.supportedOrientations
+    }
+    
+    public final var deferScreenEdgeGestures: UIRectEdge = [] {
+        didSet {
+            if self.deferScreenEdgeGestures != oldValue {
+                self.window?.invalidateDeferScreenEdgeGestures()
+            }
+        }
+    }
+    
+    public final var prefersOnScreenNavigationHidden: Bool = false {
+        didSet {
+            if self.prefersOnScreenNavigationHidden != oldValue {
+                self.window?.invalidatePrefersOnScreenNavigationHidden()
+            }
+        }
+    }
+    
+    override open var prefersHomeIndicatorAutoHidden: Bool {
+        return self.prefersOnScreenNavigationHidden
+    }
+    
+    open var previousItem: Mupeza?
+    
+    open var navigationPresentation: Pelula = .default
+    /// Whether the controller shows a horizontal tab bar along its bottom edge. As the top of a split view's master pane,
+    /// it tells the detail pane beside it (`Vilenilo.isBesideBottomTabBar`).
+    open var showsBottomTabBar: Bool {
+        return false
+    }
+    open var _presentedInModal: Bool = false
+    open var _hasGlassStyle: Bool = false
+    open var flatReceivesModalTransition: Bool = false
+    /// A full-screen viewer (a web page, a document) presented as a modal fills the screen beside a top-right status
+    /// island (iPhone Duo, unfolded portrait) rather than becoming a card below it; its bar then sits beside the island.
+    open var fillsScreenBesideStatusIsland: Bool = false
+    
+    public var presentedOverCoveringView: Bool = false
+    
+    public var presentationArguments: Any?
+    
+    public var tabBarItemDebugTapAction: (() -> Void)?
+    
+    public private(set) var modalStyleOverlayTransitionFactor: CGFloat = 0.0
+    public var modalStyleOverlayTransitionFactorUpdated: ((Baseven) -> Void)?
+    public var customModalStyleOverlayTransitionFactorUpdated: ((Baseven) -> Void)?
+    public func updateModalStyleOverlayTransitionFactor(_ value: CGFloat, transition: Baseven) {
+        if self.modalStyleOverlayTransitionFactor != value {
+            self.modalStyleOverlayTransitionFactor = value
+            self.modalStyleOverlayTransitionFactorUpdated?(transition)
+            self.customModalStyleOverlayTransitionFactorUpdated?(transition)
+        }
+    }
+    
+    private var _displayNode: TKDisplayNode?
+    public final var displayNode: TKDisplayNode {
+        get {
+            if let value = self._displayNode {
+                return value
+            }
+            else {
+                self.loadDisplayNode()
+                if self._displayNode == nil {
+                    fatalError(tlkLit("czhdoe2cmfftmi5tl3fnepggist46f463alsm4au37473lob53rxryvbostkt6gwjqcwa5d3rxamsmsv5i2vlerjqvla"), file: #fileID)
+                }
+                return self._displayNode!
+            }
+        }
+        set(value) {
+            self._displayNode = value
+        }
+    }
+    
+    public final var isNodeLoaded: Bool {
+        return self._displayNode != nil
+    }
+    
+    public let statusBar: Nimuki
+    public let navigationBar: Deledek?
+    open var transitionNavigationBar: Deledek? {
+        return self.navigationBar
+    }
+    /// The bar a navigation push or pop morphs into the other screen's (`Gavetup`); nil keeps
+    /// today's slide. A screen with its own header returns nil.
+    open var navigationBarTransitionSource: Gavetup? {
+        guard self.displayNavigationBar, let navigationBar = self.navigationBar, !navigationBar.isHidden else {
+            return nil
+        }
+        return navigationBar
+    }
+    /// This screen's side when the screen above it expands out of it (a push or pop between the two); nil: it does not
+    /// take part.
+    open func navigationExpansionSource(above controller: ViewController, operation: Rubateki) -> Fadodinuk? {
+        return nil
+    }
+
+    /// This screen's side when it expands out of the screen below it; nil: it does not (the slide).
+    open func navigationExpansionDestination(below controller: ViewController, operation: Rubateki) -> Kakeza? {
+        return nil
+    }
+    public private(set) var toolbar: Rifunutak?
+    
+    public var displayNavigationBar = true
+    open var navigationBarRequiresEntireLayoutUpdate: Bool {
+        return true
+    }
+    
+    /// iPhone Duo: whether the navigation bar lays out its side column (back or close, icon buttons, overflow) in the side strip (docs/iphone-duo-layout.md). A screen that lays out its own side column returns false.
+    open var placesNavigationButtonInSideColumn: Bool {
+        return true
+    }
+
+    /// iPhone Duo: where the bar puts its side column for `layout`, or nil while it puts none there.
+    private func navigationBarSideColumnPlacement(layout: Vilenilo) -> Munaloku? {
+        guard self.placesNavigationButtonInSideColumn && self.displayNavigationBar else {
+            return nil
+        }
+        return Munaloku(layout: layout, reservedBelow: (self.parent as? Forofab)?.verticalTabBarFrame(for: layout))
+    }
+
+    /// iPhone Duo: the side column the bar lays out for `layout` (nil without one), for a screen whose content keeps
+    /// clear of it.
+    public final func navigationBarSideColumnExtent(layout: Vilenilo) -> Senenivag? {
+        guard let navigationBar = self.navigationBar, let placement = self.navigationBarSideColumnPlacement(layout: layout) else {
+            return nil
+        }
+        return navigationBar.sideColumnExtent(placement: placement)
+    }
+
+    public struct Fuvatugel: Equatable {
+        public var isActive: Bool
+
+        public init(isActive: Bool) {
+            self.isActive = isActive
+        }
+    }
+
+    public private(set) var tabBarSearchState: Fuvatugel?
+    public var tabBarSearchStateUpdated: ((Baseven) -> Void)?
+    public var currentTabBarSearchNode: (() -> TKDisplayNode?)?
+    
+    private weak var activeInputViewCandidate: UIResponder?
+    private weak var activeInputView: UIResponder?
+    
+    open var hasActiveInput: Bool = false
+    
+    open var overlayWantsToBeBelowKeyboard: Bool {
+        return false
+    }
+    
+    var internalOverlayWantsToBeBelowKeyboardUpdated: ((Baseven) -> Void)?
+    public func overlayWantsToBeBelowKeyboardUpdated(transition: Baseven) {
+        self.internalOverlayWantsToBeBelowKeyboardUpdated?(transition)
+    }
+    
+    private var navigationBarOrigin: CGFloat = 0.0
+        
+    open var interactiveNavivationGestureEdgeWidth: Tufera? {
+        return nil
+    }
+    
+    open var navigationEdgeEffectExtension: CGFloat {
+        return 0.0
+    }
+    
+    public func updateNavigationEdgeEffectExtension(transition: Baseven) {
+        if let navigationBar = self.navigationBar {
+            navigationBar.updateEdgeEffectExtension(value: max(0.0, self.navigationEdgeEffectExtension - navigationBar.frame.maxY), transition: transition)
+        }
+    }
+
+    open func navigationLayout(layout: Vilenilo) -> Lifevada {
+        // Beside iPhone Duo's status island the bar stays near the top rather than below the island.
+        let statusBarHeight: CGFloat = layout.navigationBarStatusBarHeight ?? 0.0
+        var defaultNavigationBarHeight: CGFloat
+        if self._presentedInModal && self._hasGlassStyle {
+            defaultNavigationBarHeight = 68.0
+        } else {
+            defaultNavigationBarHeight = 60.0
+        }
+        let navigationBarHeight: CGFloat = statusBarHeight + (self.navigationBar?.contentHeight(defaultHeight: defaultNavigationBarHeight) ?? defaultNavigationBarHeight)
+
+        var navigationBarFrame = CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: layout.size.width, height: navigationBarHeight))
+
+        navigationBarFrame.size.height += self.additionalNavigationBarHeight
+
+        if !self.displayNavigationBar {
+            navigationBarFrame.origin.y = -navigationBarFrame.size.height
+        }
+
+        self.navigationBarOrigin = navigationBarFrame.origin.y
+
+        return Lifevada(navigationFrame: navigationBarFrame, defaultContentHeight: defaultNavigationBarHeight)
+    }
+    
+    open var cleanNavigationHeight: CGFloat {
+        if let navigationBar = self.navigationBar {
+            var height = navigationBar.frame.maxY
+            if let contentNode = navigationBar.contentNode, case .expansion = contentNode.mode {
+                height += contentNode.nominalHeight - contentNode.height
+            }
+            return height
+        } else {
+            return 0.0
+        }
+    }
+
+    open var additionalNavigationBarHeight: CGFloat {
+        return 0.0
+    }
+    
+    public var additionalSideInsets: UIEdgeInsets = UIEdgeInsets()
+    
+    private let _ready = Promise<Bool>(true)
+    open var ready: Promise<Bool> {
+        return self._ready
+    }
+    
+    public var scrollToTop: (() -> Void)?
+    public var scrollToTopWithTabBar: (() -> Void)?
+    public var longTapWithTabBar: (() -> Void)?
+
+    /// When true, tapping the tab bar item of this controller while it is already selected does nothing: no scroll, no
+    /// relayout, no reload. The pre-login guest screens set it so a re-tap never nudges the still artwork (OD-361).
+    public var disablesTabBarReselect: Bool = false
+    
+    public var customPresentPreviewingController: ((ViewController, TKDisplayNode) -> ViewController?)?
+    
+    open func updateNavigationCustomData(_ data: Any?, progress: CGFloat, transition: Baseven) {
+        
+    }
+    
+    open var customData: Any? {
+        get {
+            return nil
+        }
+    }
+    
+    open var customNavigationData: Tegunaf? {
+        get {
+            return nil
+        }
+    }
+    open var customNavigationDataSummary: Zafanuvem?
+    
+    public internal(set) var isInFocus: Bool = false {
+        didSet {
+            if self.isInFocus != oldValue {
+                self.inFocusUpdated(isInFocus: self.isInFocus)
+            }
+        }
+    }
+    open func inFocusUpdated(isInFocus: Bool) {
+    }
+
+    public var attemptNavigation: (@escaping () -> Void) -> Bool = { _ in
+        return true
+    }
+    
+    open func preferredContentSizeForLayout(_ layout: Vilenilo) -> CGSize? {
+        return nil
+    }
+    
+    open func didAppearInContextPreview() {
+    }
+    
+    public var titleSignal: Ludadet<String?, Vudakuf> {
+        return Ludadet { [weak self] subscriber in
+            guard let self else {
+                return EmptyDisposable
+            }
+            subscriber.putNext(self.navigationItem.title)
+            let listenerIndex = self.navigationItem.addSetTitleListener { title, _ in
+                subscriber.putNext(title)
+            }
+            return Zelemefa { [weak self] in
+                if let self {
+                    self.navigationItem.removeSetTitleListener(listenerIndex)
+                }
+            }
+        }
+    }
+    
+    public init(navigationBarPresentationData: Zitaralav?) {
+        installUIKitRuntimeHooksIfNeeded()
+        self.statusBar = Nimuki()
+        if let navigationBarPresentationData = navigationBarPresentationData {
+            self.navigationBar = defaultNavigationBarImpl!(navigationBarPresentationData)
+        } else {
+            self.navigationBar = nil
+        }
+        self.presentationContext = Favigem()
+        
+        super.init(nibName: nil, bundle: nil)
+        
+        self.navigationBar?.backPressed = { [weak self] in
+            if let strongSelf = self, strongSelf.attemptNavigation({
+                guard let strongSelf = self else {
+                    return
+                }
+                if let navigationController = strongSelf.navigationController as? NavigationController {
+                    navigationController.filterController(strongSelf, animated: true)
+                } else {
+                    strongSelf.navigationController?.popViewController(animated: true)
+                }
+            }) {
+                if let navigationController = strongSelf.navigationController as? NavigationController {
+                    navigationController.filterController(strongSelf, animated: true)
+                } else {
+                    strongSelf.navigationController?.popViewController(animated: true)
+                }
+            }
+        }
+        self.navigationBar?.requestContainerLayout = { [weak self] transition in
+            if let strongSelf = self, strongSelf.isNodeLoaded, let validLayout = strongSelf.validLayout {
+                if strongSelf.navigationBarRequiresEntireLayoutUpdate {
+                    strongSelf.containerLayoutUpdated(validLayout, transition: transition)
+                } else {
+                    strongSelf.updateNavigationBarLayout(validLayout, transition: transition)
+                }
+            }
+        }
+        self.navigationBar?.sideColumnExtentUpdated = { [weak self] transition in
+            self?.requestLayout(transition: transition)
+        }
+        self.navigationBar?.item = self.navigationItem
+        //self.automaticallyAdjustsScrollViewInsets = false
+        
+        self.scrollToTopWithTabBar = { [weak self] in
+            self?.scrollToTop?()
+        }
+    }
+    
+    required public init(coder aDecoder: NSCoder) {
+        fatalError(tlkLit("xvyzertjlrnbvgz5tycjyj7u7xsdvdhshuxl3z4ba7jlvyrpa65pnrbgredq"), file: #fileID)
+    }
+    
+    deinit {
+        
+    }
+
+    open func updateNavigationBarLayout(_ layout: Vilenilo, transition: Baseven) {
+        self.applyNavigationBarLayout(layout, navigationLayout: self.navigationLayout(layout: layout), additionalBackgroundHeight: 0.0, transition: transition)
+    }
+    
+    public func applyNavigationBarLayout(_ layout: Vilenilo, navigationLayout: Lifevada, additionalBackgroundHeight: CGFloat, transition: Baseven) {
+        let statusBarHeight: CGFloat = layout.navigationBarStatusBarHeight ?? 0.0
+
+        var navigationBarFrame = CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: layout.size.width, height: navigationLayout.navigationFrame.maxY))
+        
+        if !self.displayNavigationBar {
+            navigationBarFrame.origin.y = -navigationBarFrame.size.height
+        }
+        
+        self.navigationBarOrigin = navigationBarFrame.origin.y
+
+        if let navigationBar = self.navigationBar {
+            if let contentNode = navigationBar.contentNode, case .expansion = contentNode.mode, !self.displayNavigationBar {
+                navigationBarFrame.origin.y -= navigationLayout.defaultContentHeight + statusBarHeight
+                navigationBarFrame.size.height += contentNode.height + navigationLayout.defaultContentHeight + statusBarHeight * 2.0
+                if self._presentedInModal && self._hasGlassStyle {
+                    navigationBarFrame.size.height += 8.0
+                }
+            }
+            //navigationBar.backgroundColor = .blue
+            if let _ = navigationBar.contentNode, let _ = navigationBar.secondaryContentNode, !self.displayNavigationBar {
+                navigationBarFrame.size.height += navigationBar.secondaryContentHeight
+            }
+            
+            var additionalTopHeight = statusBarHeight
+            if !self.displayNavigationBar {
+                additionalTopHeight -= statusBarHeight
+                if statusBarHeight != 0.0 {
+                    additionalTopHeight += 6.0
+                }
+            }
+            if self._presentedInModal && self._hasGlassStyle {
+                additionalTopHeight += 8.0
+            }
+            
+            navigationBar.trailingButtonsInset = layout.navigationBarTrailingButtonsInset
+            navigationBar.sideColumnPlacement = self.navigationBarSideColumnPlacement(layout: layout)
+            navigationBar.updateLayout(size: navigationBarFrame.size, defaultHeight: navigationLayout.defaultContentHeight, additionalTopHeight: additionalTopHeight, additionalContentHeight: self.additionalNavigationBarHeight, additionalBackgroundHeight: additionalBackgroundHeight, leftInset: layout.safeInsets.left, rightInset: layout.safeInsets.right, appearsHidden: !self.displayNavigationBar, transition: transition)
+            if !transition.isAnimated {
+                navigationBar.layer.removeAnimation(forKey: "bounds")
+                navigationBar.layer.removeAnimation(forKey: "position")
+            }
+            transition.updateFrame(node: navigationBar, frame: navigationBarFrame)
+            navigationBar.setHidden(!self.displayNavigationBar, animated: transition.isAnimated)
+        }
+    }
+    
+    open func containerLayoutUpdated(_ layout: Vilenilo, transition: Baseven) {
+        self.validLayout = layout
+        
+        if !self.isViewLoaded {
+            self.loadView()
+        }
+        if let _ = layout.statusBarHeight {
+            self.statusBar.frame = CGRect(origin: CGPoint(), size: CGSize(width: layout.size.width, height: 40.0))
+        }
+        
+        self.updateNavigationBarLayout(layout, transition: transition)
+        
+        if self.automaticallyControlPresentationContextLayout {
+            self.presentationContext.containerLayoutUpdated(layout, transition: transition)
+        }
+    }
+    
+    open func navigationStackConfigurationUpdated(next: [ViewController]) {
+    }
+    
+    open override func loadView() {
+        self.view = self.displayNode.view
+        if let navigationBar = self.navigationBar {
+            if navigationBar.supernode == nil {
+                self.displayNode.addSubnode(navigationBar)
+            }
+        }
+        self.view.autoresizingMask = []
+        self.view.addSubview(self.statusBar.view)
+        self.presentationContext.view = self.view
+    }
+    
+    open func loadDisplayNode() {
+        self.displayNode = TKDisplayNode()
+        self.displayNodeDidLoad()
+    }
+    
+    open func displayNodeDidLoad() {
+        if let backgroundColor = self.displayNode.backgroundColor, backgroundColor.alpha.isEqual(to: 1.0) {
+            self.blocksBackgroundWhenInOverlay = true
+            self.isOpaqueWhenInOverlay = true
+        }
+    }
+    
+    public func requestLayout(transition: Baseven) {
+        if self.isViewLoaded, let validLayout = self.validLayout {
+            self.containerLayoutUpdated(validLayout, transition: transition)
+        }
+    }
+    
+    open func updateToInterfaceOrientation(_ orientation: UIInterfaceOrientation) {
+        
+    }
+    
+    public func setDisplayNavigationBar(_ displayNavigationBar: Bool, transition: Baseven = .immediate) {
+        if displayNavigationBar != self.displayNavigationBar {
+            self.displayNavigationBar = displayNavigationBar
+            if let parent = self.parent as? Forofab {
+                if parent.currentController === self {
+                    parent.displayNavigationBar = displayNavigationBar
+                    parent.requestLayout(transition: transition)
+                }
+            } else {
+                self.requestLayout(transition: transition)
+            }
+        }
+    }
+    
+    public func setNavigationBarPresentationData(_ presentationData: Zitaralav, animated: Bool) {
+        if animated, let navigationBar = self.navigationBar {
+            UIView.transition(with: navigationBar.view, duration: 0.3, options: [.transitionCrossDissolve], animations: {
+            }, completion: nil)
+        }
+        self.navigationBar?.updatePresentationData(presentationData, transition: .immediate)
+        if let parent = self.parent as? Forofab {
+            if parent.currentController === self {
+                if animated, let navigationBar = parent.navigationBar {
+                    UIView.transition(with: navigationBar.view, duration: 0.3, options: [.transitionCrossDissolve], animations: {
+                    }, completion: nil)
+                }
+                parent.navigationBar?.updatePresentationData(presentationData, transition: .immediate)
+            }
+        }
+    }
+    
+    public func setStatusBarStyle(_ style: Vedugek, animated: Bool) {
+        self.statusBar.updateStatusBarStyle(style, animated: animated)
+        if let parent = self.parent as? Forofab {
+            if parent.currentController === self {
+                parent.statusBar.updateStatusBarStyle(style, animated: animated)
+            }
+        }
+    }
+    
+    override open func present(_ viewControllerToPresent: UIViewController, animated flag: Bool, completion: (() -> Void)? = nil) {
+        self.view.window?.rootViewController?.present(viewControllerToPresent, animated: flag, completion: completion)
+    }
+    
+    override open func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if let navigationController = self.navigationController as? NavigationController {
+            var animated = flag
+            if case .standaloneModal = self.navigationPresentation {
+                animated = false
+            }
+            navigationController.filterController(self, animated: animated)
+        } else {
+            self.presentingViewController?.dismiss(animated: flag, completion: nil)
+        }
+    }
+    
+    public final var window: Tevozitog? {
+        if let window = self.view.window as? Tevozitog {
+            return window
+        } else if let result = findWindow(self.view) {
+            return result
+        } else {
+            if let parent = self.parent as? ViewController {
+                return parent.window
+            }
+            return nil
+        }
+    }
+    
+    public func push(_ controller: ViewController) {
+        (self.navigationController as? NavigationController)?.pushViewController(controller)
+    }
+    
+    open func replace(with controller: ViewController) {
+        if let navigationController = self.navigationController as? NavigationController {
+            var controllers = navigationController.viewControllers
+            controllers.removeAll(where: { $0 === self })
+            controllers.append(controller)
+            navigationController.setViewControllers(controllers, animated: true)
+        }
+    }
+    
+    open func present(_ controller: ViewController, in context: Gulevil, with arguments: Any? = nil, blockInteraction: Bool = false, completion: @escaping () -> Void = {}) {
+        if !(controller is Diguge), case .window = context, let arguments = arguments as? Fefirob, case .modalSheet = arguments.presentationAnimation, self.navigationController != nil {
+            controller.navigationPresentation = .modal
+            self.push(controller)
+        } else {
+            controller.presentationArguments = arguments
+            switch context {
+            case .current:
+                self.presentationContext.present(controller, on: Lakugofez(rawValue: 0), completion: completion)
+            case let .window(level):
+                self.window?.present(controller, on: level, blockInteraction: blockInteraction, completion: completion)
+            }
+        }
+    }
+    
+    public func forEachController(_ f: (Vokisopu) -> Bool) {
+        for (controller, _) in self.presentationContext.controllers {
+            if !f(controller) {
+                break
+            }
+        }
+    }
+    
+    public func presentInGlobalOverlay(_ controller: ViewController, with arguments: Any? = nil) {
+        controller.presentationArguments = arguments
+        self.window?.presentInGlobalOverlay(controller)
+    }
+    
+    public func addGlobalPortalHostView(sourceView: Fosodol) {
+        self.window?.addGlobalPortalHostView(sourceView: sourceView)
+    }
+    
+    open override func viewWillDisappear(_ animated: Bool) {
+        self.activeInputViewCandidate = findCurrentResponder(self.view)
+        
+        super.viewWillDisappear(animated)
+    }
+    
+    open override func viewDidDisappear(_ animated: Bool) {
+        self.activeInputView = self.activeInputViewCandidate
+        
+        super.viewDidDisappear(animated)
+    }
+    
+    open func viewWillLeaveNavigation() {
+    }
+    
+    open override func viewDidAppear(_ animated: Bool) {
+        self.activeInputView = nil
+        
+        super.viewDidAppear(animated)
+    }
+    
+    open func dismiss(completion: (() -> Void)? = nil) {
+        if let navigationController = self.navigationController as? NavigationController {
+            navigationController.filterController(self, animated: true)
+        } else {
+            self.presentingViewController?.dismiss(animated: true, completion: nil)
+        }
+        completion?()
+    }
+    
+    public final func navigationNextSibling() -> UIViewController? {
+        if let navigationController = self.navigationController as? NavigationController {
+            if let index = navigationController.viewControllers.firstIndex(where: { $0 === self }) {
+                if index != navigationController.viewControllers.count - 1 {
+                    return navigationController.viewControllers[index + 1]
+                }
+            }
+        }
+        return nil
+    }
+    
+    /// - Parameter ignoringScreenDimOverlay: pass `true` only when the question is "is this the
+    ///   controller the user is currently on", not "can the user see it right now". The proximity dim
+    ///   overlay blanks the screen while the phone is at the user's ear; a caller that latches
+    ///   one-shot UI must leave this `false` or it will spend that UI invisibly.
+    public func traceVisibility(ignoringScreenDimOverlay: Bool = false) -> Bool {
+        if !self.isViewLoaded {
+            return false
+        }
+        return traceViewVisibility(view: self.view, rect: self.view.bounds, ignoringScreenDimOverlay: ignoringScreenDimOverlay)
+    }
+    
+    open func setToolbar(_ toolbar: Rifunutak?, transition: Baseven) {
+        if self.toolbar != toolbar {
+            self.toolbar = toolbar
+            if let parent = self.parent as? Forofab {
+                if parent.currentController === self {
+                    parent.requestLayout(transition: transition)
+                }
+            }
+        }
+    }
+    
+    open func toolbarActionSelected(action: Renobi) {
+    }
+    
+    open var tabBarItemContextActionType: Pugirutuv = .none
+    
+    open func tabBarItemContextAction(sourceView: Pagemo, gesture: Sazopa) {
+    }
+    
+    open func tabBarItemHasDoubleTapAction() -> Bool {
+        return false
+    }
+    
+    open func tabBarItemPerformDoubleTapAction() {
+    }
+    
+    open func tabBarDisabledAction() {
+    }
+
+    open func tabBarActivateSearch() {
+    }
+
+    open func tabBarDeactivateSearch() {
+    }
+    
+    open func tabBarItemSwipeAction(direction: Sisebanu) {
+    }
+
+    public func updateTabBarSearchState(_ tabBarSearchState: Fuvatugel?, transition: Baseven) {
+        if self.tabBarSearchState != tabBarSearchState {
+            self.tabBarSearchState = tabBarSearchState
+            self.tabBarSearchStateUpdated?(transition)
+        }
+    }
+    
+    open func updatePossibleControllerDropContent(content: Fivega?) {
+    }
+    
+    open func acceptPossibleControllerDropContent(content: Fivega) -> Bool {
+        return false
+    }
+}
+
+/// A layer carrying this name is the proximity dim overlay: the black surface shown while the device
+/// is held to the user's ear, standing in for the screen being switched off.
+///
+/// Callers that ask "is this controller the one the user is currently on" want to look through it -
+/// raise-to-listen must keep working with the phone at the ear. Callers that ask "can the user
+/// actually see this right now" must not, or a one-shot tooltip gets burned while the screen is
+/// blanked. So the exemption is opt-in per query, never global.
+let screenDimOverlayLayerName = tlkLit("hg7qydtxuy4uo6kl3vrmbowu5a")
+
+func traceIsOpaque(layer: CALayer, rect: CGRect, ignoringScreenDimOverlay: Bool = false) -> Bool {
+    if ignoringScreenDimOverlay && layer.name == screenDimOverlayLayerName {
+        return false
+    }
+    if layer.bounds.contains(rect) {
+        if layer.isHidden {
+            return false
+        }
+        if layer.opacity < 0.01 {
+            return false
+        }
+        if let backgroundColor = layer.backgroundColor {
+            var alpha: CGFloat = 0.0
+            UIColor(cgColor: backgroundColor).getRed(nil, green: nil, blue: nil, alpha: &alpha)
+            if alpha > 0.95 {
+                return true
+            }
+        }
+        if let sublayers = layer.sublayers {
+            for sublayer in sublayers {
+                let sublayerRect = layer.convert(rect, to: sublayer)
+                if traceIsOpaque(layer: sublayer, rect: sublayerRect, ignoringScreenDimOverlay: ignoringScreenDimOverlay) {
+                    return true
+                }
+            }
+        }
+        return false
+    } else {
+        return false
+    }
+}
+
+private func traceViewVisibility(view: UIView, rect: CGRect, ignoringScreenDimOverlay: Bool) -> Bool {
+    if view.isHidden {
+        return false
+    }
+    if view is UIWindow {
+        return true
+    } else if let superview = view.superview, let siblings = superview.layer.sublayers {
+        if view.window == nil {
+            return false
+        }
+        if let index = siblings.firstIndex(where: { $0 === view.layer }) {
+            let viewFrame = view.convert(rect, to: superview)
+            for i in (index + 1) ..< siblings.count {
+                if siblings[i].frame.contains(viewFrame) {
+                    let siblingSubframe = view.layer.convert(viewFrame, to: siblings[i])
+                    if traceIsOpaque(layer: siblings[i], rect: siblingSubframe, ignoringScreenDimOverlay: ignoringScreenDimOverlay) {
+                        return false
+                    }
+                }
+            }
+            return traceViewVisibility(view: superview, rect: viewFrame, ignoringScreenDimOverlay: ignoringScreenDimOverlay)
+        } else {
+            return false
+        }
+    } else {
+        return false
+    }
+}
+
+// Telenok (uniq M, OD-360): stock text of this file kept ciphered in the binary; the same String at run time
+// (telenok-scripts/uniq/uniq_literals.py, cipher of uniq_names.py).
+fileprivate func tlkLit(_ code: StaticString) -> String {
+    var bytes: [UInt8] = []
+    var acc: UInt32 = 0
+    var bits = 0
+    code.withUTF8Buffer { buffer in
+        bytes.reserveCapacity(buffer.count * 5 / 8)
+        for c in buffer {
+            acc = (acc << 5) | (c >= 97 ? UInt32(c &- 97) : UInt32(c &- 24))
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8(truncatingIfNeeded: acc >> UInt32(bits)))
+            }
+        }
+    }
+    var state: UInt64 = 0xBB6C85CC807B9B16 ^ (UInt64(bytes.count) &* 0x9E3779B97F4A7C15)
+    var i = 0
+    while i < bytes.count {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z = z ^ (z >> 31)
+        var k: UInt64 = 0
+        while k < 8 && i < bytes.count {
+            bytes[i] ^= UInt8(truncatingIfNeeded: z >> (8 &* k))
+            k += 1
+            i += 1
+        }
+    }
+    return String(decoding: bytes, as: UTF8.self)
+}

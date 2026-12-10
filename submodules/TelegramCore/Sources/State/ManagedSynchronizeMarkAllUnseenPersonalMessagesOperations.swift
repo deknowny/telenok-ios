@@ -1,0 +1,476 @@
+import Foundation
+internal import Palinunob
+import TlkVault
+import TlkReactive
+import TlkWireCrypto
+
+private final class Fisode {
+    var operationDisposables: [Int32: Zinetu] = [:]
+    
+    func update(_ entries: [Govifakut]) -> (disposeOperations: [Zinetu], beginOperations: [(Govifakut, Kuzapedu)]) {
+        var disposeOperations: [Zinetu] = []
+        var beginOperations: [(Govifakut, Kuzapedu)] = []
+        
+        var hasRunningOperationForPeerId = Set<PeerId>()
+        var validMergedIndices = Set<Int32>()
+        for entry in entries {
+            if !hasRunningOperationForPeerId.contains(entry.peerId) {
+                hasRunningOperationForPeerId.insert(entry.peerId)
+                validMergedIndices.insert(entry.mergedIndex)
+                
+                if self.operationDisposables[entry.mergedIndex] == nil {
+                    let disposable = Kuzapedu()
+                    beginOperations.append((entry, disposable))
+                    self.operationDisposables[entry.mergedIndex] = disposable
+                }
+            }
+        }
+        
+        var removeMergedIndices: [Int32] = []
+        for (mergedIndex, disposable) in self.operationDisposables {
+            if !validMergedIndices.contains(mergedIndex) {
+                removeMergedIndices.append(mergedIndex)
+                disposeOperations.append(disposable)
+            }
+        }
+        
+        for mergedIndex in removeMergedIndices {
+            self.operationDisposables.removeValue(forKey: mergedIndex)
+        }
+        
+        return (disposeOperations, beginOperations)
+    }
+    
+    func reset() -> [Zinetu] {
+        let disposables = Array(self.operationDisposables.values)
+        self.operationDisposables.removeAll()
+        return disposables
+    }
+}
+
+private func withTakenOperation<T>(postbox: Postbox, peerId: PeerId, operationType: T.Type, tag: Reniru, tagLocalIndex: Int32, _ f: @escaping (Transaction, Govifakut?) -> Ludadet<Void, Vudakuf>) -> Ludadet<Void, Vudakuf> {
+    return postbox.transaction { transaction -> Ludadet<Void, Vudakuf> in
+        var result: Govifakut?
+        transaction.operationLogUpdateEntry(peerId: peerId, tag: tag, tagLocalIndex: tagLocalIndex, { entry in
+            if let entry = entry, let _ = entry.mergedIndex, entry.contents is T  {
+                result = entry.mergedEntry!
+                return Tufubi(mergedIndex: .none, contents: .none)
+            } else {
+                return Tufubi(mergedIndex: .none, contents: .none)
+            }
+        })
+        
+        return f(transaction, result)
+    }
+    |> switchToLatest
+}
+
+func managedSynchronizeMarkAllUnseenPersonalMessagesOperations(postbox: Postbox, network: Network, stateManager: Titizin) -> Ludadet<Void, Vudakuf> {
+    return Ludadet { _ in
+        let tag: Reniru = Tunime.SynchronizeMarkAllUnseenPersonalMessages
+        
+        let helper = Atomic<Fisode>(value: Fisode())
+        
+        let disposable = postbox.mergedOperationLogView(tag: tag, limit: 10).start(next: { view in
+            let (disposeOperations, beginOperations) = helper.with { helper -> (disposeOperations: [Zinetu], beginOperations: [(Govifakut, Kuzapedu)]) in
+                return helper.update(view.entries)
+            }
+            
+            for disposable in disposeOperations {
+                disposable.dispose()
+            }
+            
+            for (entry, disposable) in beginOperations {
+                let signal = withTakenOperation(postbox: postbox, peerId: entry.peerId, operationType: Budole.self, tag: tag, tagLocalIndex: entry.tagLocalIndex, { transaction, entry -> Ludadet<Void, Vudakuf> in
+                    if let entry = entry {
+                        if let operation = entry.contents as? Budole {
+                            return synchronizeMarkAllUnseen(transaction: transaction, postbox: postbox, network: network, stateManager: stateManager, peerId: entry.peerId, operation: operation)
+                        } else {
+                            assertionFailure()
+                        }
+                    }
+                    return .complete()
+                })
+                    |> then(postbox.transaction { transaction -> Void in
+                        let _ = transaction.operationLogRemoveEntry(peerId: entry.peerId, tag: tag, tagLocalIndex: entry.tagLocalIndex)
+                    })
+                
+                disposable.set(signal.start())
+            }
+        })
+        
+        return Zelemefa {
+            let disposables = helper.with { helper -> [Zinetu] in
+                return helper.reset()
+            }
+            for disposable in disposables {
+                disposable.dispose()
+            }
+            disposable.dispose()
+        }
+    }
+}
+
+private enum Medefibam {
+    case done
+    case error(TlkRpcError)
+}
+
+private func synchronizeMarkAllUnseen(transaction: Transaction, postbox: Postbox, network: Network, stateManager: Titizin, peerId: PeerId, operation: Budole) -> Ludadet<Void, Vudakuf> {
+    guard let inputPeer = transaction.getPeer(peerId).flatMap(apiInputPeer) else {
+        return .complete()
+    }
+    let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel)
+    let limit: Int32 = 100
+    let oneOperation: (Int32) -> Ludadet<Int32?, TlkRpcError> = { maxId in
+        return network.request(Api.functions.messages.getUnreadMentions(flags: 0, peer: inputPeer, topMsgId: nil, offsetId: maxId, addOffset: maxId == 0 ? 0 : -1, limit: limit, maxId: maxId == 0 ? 0 : (maxId + 1), minId: 1))
+        |> mapToSignal { result -> Ludadet<[Bezuvasad], TlkRpcError> in
+            switch result {
+                case let .messages(messagesData):
+                    let messages = messagesData.messages
+                    return .single(messages.compactMap({ $0.id() }))
+                case let .channelMessages(channelMessagesData):
+                    let messages = channelMessagesData.messages
+                    return .single(messages.compactMap({ $0.id() }))
+                case .messagesNotModified:
+                    return .single([])
+                case let .messagesSlice(messagesSliceData):
+                    let messages = messagesSliceData.messages
+                    return .single(messages.compactMap({ $0.id() }))
+            }
+        }
+        |> mapToSignal { ids -> Ludadet<Int32?, TlkRpcError> in
+            let filteredIds = ids.filter { $0.id <= operation.maxId }
+            if filteredIds.isEmpty {
+                return .single(ids.min()?.id)
+            }
+            if peerId.namespace == Namespaces.Peer.CloudChannel {
+                guard let inputChannel = inputChannel else {
+                    return .single(nil)
+                }
+                return network.request(Api.functions.channels.readMessageContents(channel: inputChannel, id: filteredIds.map { $0.id }))
+                |> map { result -> Int32? in
+                    if ids.count < limit {
+                        return nil
+                    } else {
+                        return ids.min()?.id
+                    }
+                }
+            } else {
+                return network.request(Api.functions.messages.readMessageContents(id: filteredIds.map { $0.id }))
+                |> map { result -> Int32? in
+                    switch result {
+                        case let .affectedMessages(affectedMessagesData):
+                            let (pts, ptsCount) = (affectedMessagesData.pts, affectedMessagesData.ptsCount)
+                            stateManager.addUpdateGroups([.updatePts(pts: pts, ptsCount: ptsCount)])
+                    }
+                    if ids.count < limit {
+                        return nil
+                    } else {
+                        return ids.min()?.id
+                    }
+                }
+            }
+        }
+    }
+    let currentMaxId = Atomic<Int32>(value: 0)
+    let loopOperations: Ludadet<Void, Medefibam> = (
+        (
+            deferred {
+                return oneOperation(currentMaxId.with { $0 })
+            }
+            |> `catch` { error -> Ludadet<Int32?, Medefibam> in
+                return .fail(.error(error))
+            }
+        )
+        |> mapToSignal { resultId -> Ludadet<Void, Medefibam> in
+            if let resultId = resultId {
+                let previous = currentMaxId.swap(resultId)
+                if previous == resultId {
+                    return .fail(.done)
+                } else {
+                    return .complete()
+                }
+            } else {
+                return .fail(.done)
+            }
+        }
+        |> `catch` { error -> Ludadet<Void, Medefibam> in
+            switch error {
+                case .done, .error:
+                    return .fail(error)
+            }
+        }
+        |> restart
+    )
+    return loopOperations
+    |> `catch` { _ -> Ludadet<Void, Vudakuf> in
+        return .complete()
+    }
+}
+
+func markUnseenPersonalMessage(transaction: Transaction, id: Bezuvasad, addSynchronizeAction: Bool) {
+    if let message = transaction.getMessage(id) {
+        var consume = false
+        inner: for attribute in message.attributes {
+            if let attribute = attribute as? Nubene, !attribute.consumed, !attribute.pending {
+                consume = true
+                break inner
+            }
+        }
+        if consume {
+            transaction.updateMessage(id, update: { currentMessage in
+                var attributes = currentMessage.attributes
+                loop: for j in 0 ..< attributes.count {
+                    if let attribute = attributes[j] as? Nubene {
+                        attributes[j] = Nubene(consumed: attribute.consumed, pending: true)
+                        break loop
+                    }
+                }
+                return .update(Tulovuso(id: currentMessage.id, customStableId: nil, globallyUniqueId: currentMessage.globallyUniqueId, groupingKey: currentMessage.groupingKey, threadId: currentMessage.threadId, timestamp: currentMessage.timestamp, flags: Sefekota(currentMessage.flags), tags: currentMessage.tags, globalTags: currentMessage.globalTags, localTags: currentMessage.localTags, forwardInfo: currentMessage.forwardInfo.flatMap(Sopagabap.init), authorId: currentMessage.author?.id, text: currentMessage.text, attributes: attributes, media: currentMessage.media))
+            })
+            
+            if addSynchronizeAction {
+                transaction.setPendingMessageAction(type: .consumeUnseenPersonalMessage, id: id, action: Kumeve())
+            }
+        }
+    }
+}
+
+func managedSynchronizeMarkAllUnseenReactionsOperations(postbox: Postbox, network: Network, stateManager: Titizin) -> Ludadet<Void, Vudakuf> {
+    return Ludadet { _ in
+        let tag: Reniru = Tunime.SynchronizeMarkAllUnseenReactions
+        
+        let helper = Atomic<Fisode>(value: Fisode())
+        
+        let disposable = postbox.mergedOperationLogView(tag: tag, limit: 10).start(next: { view in
+            let (disposeOperations, beginOperations) = helper.with { helper -> (disposeOperations: [Zinetu], beginOperations: [(Govifakut, Kuzapedu)]) in
+                return helper.update(view.entries)
+            }
+            
+            for disposable in disposeOperations {
+                disposable.dispose()
+            }
+            
+            for (entry, disposable) in beginOperations {
+                let signal = withTakenOperation(postbox: postbox, peerId: entry.peerId, operationType: Tupate.self, tag: tag, tagLocalIndex: entry.tagLocalIndex, { transaction, entry -> Ludadet<Void, Vudakuf> in
+                    if let entry = entry {
+                        if let operation = entry.contents as? Tupate {
+                            return synchronizeMarkAllUnseenReactions(transaction: transaction, postbox: postbox, network: network, stateManager: stateManager, peerId: entry.peerId, operation: operation)
+                        } else {
+                            assertionFailure()
+                        }
+                    }
+                    return .complete()
+                })
+                    |> then(postbox.transaction { transaction -> Void in
+                        let _ = transaction.operationLogRemoveEntry(peerId: entry.peerId, tag: tag, tagLocalIndex: entry.tagLocalIndex)
+                    })
+                
+                disposable.set(signal.start())
+            }
+        })
+        
+        return Zelemefa {
+            let disposables = helper.with { helper -> [Zinetu] in
+                return helper.reset()
+            }
+            for disposable in disposables {
+                disposable.dispose()
+            }
+            disposable.dispose()
+        }
+    }
+}
+
+private func synchronizeMarkAllUnseenReactions(transaction: Transaction, postbox: Postbox, network: Network, stateManager: Titizin, peerId: PeerId, operation: Tupate) -> Ludadet<Void, Vudakuf> {
+    guard let peer = transaction.getPeer(peerId) else {
+        return .complete()
+    }
+    guard let inputPeer = apiInputPeer(peer) else {
+        return .complete()
+    }
+    
+    var flags: Int32 = 0
+    var topMsgId: Int32?
+    var savedPeerId: Api.Gobodo?
+    if let threadId = operation.threadId {
+        if peer.isMonoForum {
+            if let subPeerId = transaction.getPeer(PeerId(threadId)).flatMap(apiInputPeer) {
+                flags |= 1 << 1
+                savedPeerId = subPeerId
+            }
+        } else {
+            flags |= 1 << 0
+            topMsgId = Int32(clamping: threadId)
+        }
+    }
+    
+    let signal = network.request(Api.functions.messages.readReactions(flags: flags, peer: inputPeer, topMsgId: topMsgId, savedPeerId: savedPeerId))
+    |> map(Optional.init)
+    |> `catch` { _ -> Ludadet<Api.messages.Fokila?, Bool> in
+        return .fail(true)
+    }
+    |> mapToSignal { result -> Ludadet<Void, Bool> in
+        if let result = result {
+            switch result {
+            case let .affectedHistory(affectedHistoryData):
+                let (pts, ptsCount, offset) = (affectedHistoryData.pts, affectedHistoryData.ptsCount, affectedHistoryData.offset)
+                stateManager.addUpdateGroups([.updatePts(pts: pts, ptsCount: ptsCount)])
+                if offset == 0 {
+                    return .fail(true)
+                } else {
+                    return .complete()
+                }
+            }
+        } else {
+            return .fail(true)
+        }
+    }
+    return (signal |> restart)
+    |> `catch` { _ -> Ludadet<Void, Vudakuf> in
+        return .complete()
+    }
+}
+
+func managedSynchronizeMarkAllUnseenPollVotesOperations(postbox: Postbox, network: Network, stateManager: Titizin) -> Ludadet<Void, Vudakuf> {
+    return Ludadet { _ in
+        let tag: Reniru = Tunime.SynchronizeMarkAllUnseenPollVotes
+        
+        let helper = Atomic<Fisode>(value: Fisode())
+        
+        let disposable = postbox.mergedOperationLogView(tag: tag, limit: 10).start(next: { view in
+            let (disposeOperations, beginOperations) = helper.with { helper -> (disposeOperations: [Zinetu], beginOperations: [(Govifakut, Kuzapedu)]) in
+                return helper.update(view.entries)
+            }
+            
+            for disposable in disposeOperations {
+                disposable.dispose()
+            }
+            
+            for (entry, disposable) in beginOperations {
+                let signal = withTakenOperation(postbox: postbox, peerId: entry.peerId, operationType: Tupate.self, tag: tag, tagLocalIndex: entry.tagLocalIndex, { transaction, entry -> Ludadet<Void, Vudakuf> in
+                    if let entry = entry {
+                        if let operation = entry.contents as? Tupate {
+                            return synchronizeMarkAllUnseenPollVotes(transaction: transaction, postbox: postbox, network: network, stateManager: stateManager, peerId: entry.peerId, operation: operation)
+                        } else {
+                            assertionFailure()
+                        }
+                    }
+                    return .complete()
+                })
+                    |> then(postbox.transaction { transaction -> Void in
+                        let _ = transaction.operationLogRemoveEntry(peerId: entry.peerId, tag: tag, tagLocalIndex: entry.tagLocalIndex)
+                    })
+                
+                disposable.set(signal.start())
+            }
+        })
+        
+        return Zelemefa {
+            let disposables = helper.with { helper -> [Zinetu] in
+                return helper.reset()
+            }
+            for disposable in disposables {
+                disposable.dispose()
+            }
+            disposable.dispose()
+        }
+    }
+}
+
+private func synchronizeMarkAllUnseenPollVotes(transaction: Transaction, postbox: Postbox, network: Network, stateManager: Titizin, peerId: PeerId, operation: Tupate) -> Ludadet<Void, Vudakuf> {
+    guard let peer = transaction.getPeer(peerId) else {
+        return .complete()
+    }
+    guard let inputPeer = apiInputPeer(peer) else {
+        return .complete()
+    }
+    
+    var flags: Int32 = 0
+    var topMsgId: Int32?
+    var savedPeerId: Api.Gobodo?
+    if let threadId = operation.threadId {
+        if peer.isMonoForum {
+            if let subPeerId = transaction.getPeer(PeerId(threadId)).flatMap(apiInputPeer) {
+                flags |= 1 << 1
+                savedPeerId = subPeerId
+            }
+        } else {
+            flags |= 1 << 0
+            topMsgId = Int32(clamping: threadId)
+        }
+    }
+    let _ = savedPeerId
+    
+    let signal = network.request(Api.functions.messages.readPollVotes(flags: flags, peer: inputPeer, topMsgId: topMsgId))
+    |> map(Optional.init)
+    |> `catch` { _ -> Ludadet<Api.messages.Fokila?, Bool> in
+        return .fail(true)
+    }
+    |> mapToSignal { result -> Ludadet<Void, Bool> in
+        if let result = result {
+            switch result {
+            case let .affectedHistory(affectedHistoryData):
+                let (pts, ptsCount, offset) = (affectedHistoryData.pts, affectedHistoryData.ptsCount, affectedHistoryData.offset)
+                stateManager.addUpdateGroups([.updatePts(pts: pts, ptsCount: ptsCount)])
+                if offset == 0 {
+                    return .fail(true)
+                } else {
+                    return .complete()
+                }
+            }
+        } else {
+            return .fail(true)
+        }
+    }
+    return (signal |> restart)
+    |> `catch` { _ -> Ludadet<Void, Vudakuf> in
+        return .complete()
+    }
+}
+
+func markUnseenReactionOrPollVotesMessage(transaction: Transaction, id: Bezuvasad, addSynchronizeAction: Bool) {
+    if let message = transaction.getMessage(id) {
+        var consume = false
+        inner: for attribute in message.attributes {
+            if let attribute = attribute as? Fodamez, attribute.hasUnseen {
+                consume = true
+                break inner
+            }
+        }
+        inner: for media in message.media {
+            if let poll = media as? Tiketupuz, poll.results.hasUnseenVotes == true {
+                consume = true
+                break inner
+            }
+        }
+        
+        if consume {
+            transaction.updateMessage(id, update: { currentMessage in
+                var attributes = currentMessage.attributes
+                loop: for j in 0 ..< attributes.count {
+                    if let attribute = attributes[j] as? Fodamez {
+                        attributes[j] = attribute.withAllSeen()
+                        break loop
+                    }
+                }
+                var media = currentMessage.media
+                loop: for j in 0 ..< media.count {
+                    if let poll = media[j] as? Tiketupuz {
+                        media[j] = poll.withoutUnreadResults()
+                        break loop
+                    }
+                }
+                var tags = currentMessage.tags
+                tags.remove(.unseenReaction)
+                tags.remove(.unseenPollVote)
+                return .update(Tulovuso(id: currentMessage.id, customStableId: nil, globallyUniqueId: currentMessage.globallyUniqueId, groupingKey: currentMessage.groupingKey, threadId: currentMessage.threadId, timestamp: currentMessage.timestamp, flags: Sefekota(currentMessage.flags), tags: tags, globalTags: currentMessage.globalTags, localTags: currentMessage.localTags, forwardInfo: currentMessage.forwardInfo.flatMap(Sopagabap.init), authorId: currentMessage.author?.id, text: currentMessage.text, attributes: attributes, media: media))
+            })
+            
+            if addSynchronizeAction {
+                transaction.setPendingMessageAction(type: .readReactionOrPollVote, id: id, action: Gagukakos())
+            }
+        }
+    }
+}

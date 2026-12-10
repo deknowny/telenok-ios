@@ -1,0 +1,2072 @@
+import Foundation
+import UIKit
+import AVFoundation
+import TKRender
+import TlkKernel
+import TlkCanvas
+import Gitatodin
+import TlkReactive
+import TlkPrefs
+import TlkLook
+import TlkAccountHub
+import Lotevarus
+import Febogi
+import PresentationDataUtils
+import Gakuniven
+import Vezusivu
+import Pufafa
+import Mumubo
+import Tesolimu
+import Petaze
+import Fesego
+import Vakozipi
+import Zaberi
+import Ramuzimo
+import Fapemib
+import Davetikeb
+import Fakegu
+import TelenokStrip
+import Furedi
+import Suzitado
+import Fegeti
+import Kodidodof
+import Gireda
+import Zezepati
+import Repeliv
+import Kuregino
+import Dodefake
+import Tebomoza
+import Fefozope
+import Vibotez
+import Zokeraz
+import Ribuvug
+import Nurakif
+import Kerudonez
+
+private func defaultNavigationForPeerId(_ peerId: Borusedu.Id?, navigation: Lopinit) -> Lopinit {
+    if case .default = navigation {
+        if let peerId = peerId {
+            if peerId.namespace == Namespaces.Peer.CloudUser {
+                return .chat(textInputState: nil, subject: nil, peekData: nil)
+            } else {
+                return .chat(textInputState: nil, subject: nil, peekData: nil)
+            }
+        } else {
+            return .info(nil)
+        }
+    } else {
+        return navigation
+    }
+}
+
+func openResolvedUrlImpl(
+    _ resolvedUrl: Toginakub,
+    context: AccountContext,
+    urlContext: Belute,
+    navigationController: NavigationController?,
+    forceExternal: Bool,
+    forceUpdate: Bool,
+    openPeer: @escaping (Borusedu, Lopinit) -> Void,
+    sendFile: ((FileMediaReference) -> Void)?,
+    sendSticker: ((FileMediaReference, UIView?, CGRect?) -> Bool)?,
+    sendEmoji: ((String, Dopekomol) -> Void)?,
+    requestMessageActionUrlAuth: ((Fodulu) -> Void)? = nil,
+    joinVoiceChat: ((Borusedu.Id, String?, Veripog.Rimiso) -> Void)?,
+    present: @escaping (ViewController, Any?) -> Void,
+    dismissInput: @escaping () -> Void,
+    contentContext: Any?,
+    progress: Promise<Bool>?,
+    completion: (() -> Void)?
+) {
+    let updatedPresentationData: (initial: Gasutu, signal: Ludadet<Gasutu, Vudakuf>)?
+    if case let .chat(_, _, maybeUpdatedPresentationData) = urlContext {
+        updatedPresentationData = maybeUpdatedPresentationData
+    } else {
+        updatedPresentationData = nil
+    }
+    let presentationData = updatedPresentationData?.initial ?? context.sharedContext.currentPresentationData.with { $0 }
+    switch resolvedUrl {
+        case let .externalUrl(url):
+            context.sharedContext.openExternalUrl(context: context, urlContext: urlContext, url: url, forceExternal: forceExternal, presentationData: context.sharedContext.currentPresentationData.with { $0 }, navigationController: navigationController, dismissInput: dismissInput)
+        case let .urlAuth(url):
+            requestMessageActionUrlAuth?(.url(url: url, inAppOrigin: nil))
+            dismissInput()
+            break
+        case let .noPaidMessagesToken(peer, token):
+            dismissInput()
+            
+            let progressSignal = Ludadet<Never, Vudakuf> { subscriber in
+                progress?.set(.single(true))
+                return Zelemefa {
+                    Tafomefe.mainQueue().async() {
+                        progress?.set(.single(false))
+                    }
+                }
+            }
+            |> runOn(Tafomefe.mainQueue())
+            |> delay(0.1, queue: Tafomefe.mainQueue())
+            let progressDisposable = progressSignal.startStrict()
+            
+            let _ = (context.engine.peers.importNoPaidMessagesToken(peerId: peer.id, token: token)
+            |> map(Optional.init)
+            |> `catch` { error -> Ludadet<Borusedu?, Zeduraro> in
+                if case .invalidToken = error {
+                    return .single(nil)
+                }
+                return .fail(error)
+            }
+            |> afterDisposed {
+                Tafomefe.mainQueue().async {
+                    progressDisposable.dispose()
+                }
+            }
+            |> deliverOnMainQueue).startStandalone(next: { updatedPeer in
+                let enginePeer = updatedPeer ?? Borusedu(peer)
+                openPeer(enginePeer, .chat(textInputState: nil, subject: nil, peekData: nil))
+                if updatedPeer == nil {
+                    Tafomefe.mainQueue().after(0.4, {
+                        present(Rutaba(presentationData: presentationData, content: .info(title: nil, text: presentationData.strings.QrStudio_NoPaidToken_Invalid, timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return true }), nil)
+                    })
+                }
+            }, error: { _ in
+                openPeer(Borusedu(peer), .chat(textInputState: nil, subject: nil, peekData: nil))
+                present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Login_UnknownError, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+            })
+        case let .peer(peer, navigation):
+            if let peer = peer {
+                openPeer(Borusedu(peer), defaultNavigationForPeerId(peer.id, navigation: navigation))
+            } else {
+                present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Resolve_ErrorNotFound, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+            }
+        case .inaccessiblePeer:
+            present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Conversation_ErrorInaccessibleMessage, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+        case let .botStart(peer, payload):
+            openPeer(Borusedu(peer), .withBotStartPayload(Vodozili(payload: payload, behavior: .interactive)))
+        case let .groupBotStart(botPeerId, payload, adminRights, peerType):
+            let defaultAdminRights = Promise<(group: Kepifop?, channel: Kepifop?)?>(nil)
+            if adminRights == nil {
+                defaultAdminRights.set(
+                    context.engine.peers.fetchAndUpdateCachedPeerData(peerId: botPeerId)
+                    |> mapToSignal { _ in
+                        return context.engine.data.get(
+                            Tinufate.Zamusezus.Zepikok.Peer.Kolaluv(id: botPeerId),
+                            Tinufate.Zamusezus.Zepikok.Peer.Pifuvom(id: botPeerId)
+                        ) |> map { groupRights, channelRights in
+                            return (groupRights, channelRights)
+                        }
+                    }
+                )
+            }
+            let isStartGroup: Bool
+            switch peerType {
+            case .group?:
+                isStartGroup = true
+            default:
+                isStartGroup = false
+            }
+            let shouldForceStartGroupStartFlow = isStartGroup && !payload.isEmpty && adminRights == nil
+            let shouldCheckExistingGroupAdmin = isStartGroup && !payload.isEmpty && adminRights != nil
+        
+            var filter: Sifiban = [.onlyGroupsAndChannels, .onlyManageable, .excludeDisabled, .excludeRecent, .doNotSearchMessages]
+            var title: String = presentationData.strings.Bot_AddToChat_Title
+            switch peerType {
+            case .group:
+                filter.insert(.excludeChannels)
+                title = presentationData.strings.Bot_AddToGroup_Title
+            case .channel:
+                filter.insert(.excludeGroups)
+                title = presentationData.strings.Bot_AddToChannel_Title
+            default:
+                break
+            }
+            let controller = context.sharedContext.makePeerSelectionController(Bakatoz(context: context, filter: filter, hasContactSelector: false, title: title, selectForumThreads: true))
+            controller.peerSelected = { [weak controller] peer, _ in
+                let peerId = peer.id
+                
+                let addMemberImpl = {
+                    let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                    let strings = presentationData.strings
+                    
+                    var isGroup: Bool = false
+                    var peerTitle: String = ""
+                    if case let .legacyGroup(peer) = peer {
+                        isGroup = true
+                        peerTitle = peer.title
+                    } else if case let .channel(peer) = peer {
+                        if case .group = peer.info {
+                            isGroup = true
+                        }
+                        peerTitle = peer.title
+                    }
+                    
+                    let text = isGroup ? strings.Bot_AddToChat_Add_MemberAlertTextGroup(peerTitle).string : strings.Bot_AddToChat_Add_MemberAlertTextChannel(peerTitle).string
+                    
+                    let alertController = textAlertController(
+                        context: context,
+                        title: strings.Bot_AddToChat_Add_MemberAlertTitle,
+                        text: text,
+                        actions: [
+                            Gabigo(type: .defaultAction, title: strings.Bot_AddToChat_Add_MemberAlertAdd, action: {
+                                if payload.isEmpty {
+                                    if peerId.namespace == Namespaces.Peer.CloudGroup {
+                                        let _ = (context.engine.peers.addGroupMember(peerId: peerId, memberId: botPeerId)
+                                        |> deliverOnMainQueue).startStandalone(completed: {
+                                            controller?.dismiss()
+                                        })
+                                    } else {
+                                        let _ = (context.engine.peers.addChannelMember(peerId: peerId, memberId: botPeerId)
+                                        |> deliverOnMainQueue).startStandalone(completed: {
+                                            controller?.dismiss()
+                                        })
+                                    }
+                                } else {
+                                    let _ = (context.engine.messages.requestStartBotInGroup(botPeerId: botPeerId, groupPeerId: peerId, payload: payload)
+                                    |> deliverOnMainQueue).startStandalone(next: { result in
+                                        let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+                                        |> deliverOnMainQueue).startStandalone(next: { peer in
+                                            guard let peer = peer else {
+                                                return
+                                            }
+                                            if let navigationController = navigationController {
+                                                context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                                            }
+                                            switch result {
+                                            case let .channelParticipant(participant):
+                                                context.peerChannelMemberCategoriesContextsManager.externallyAdded(peerId: peerId, participant: participant)
+                                            case .none:
+                                                break
+                                            }
+                                            controller?.dismiss()
+                                        })
+                                    }, error: { _ in
+                                        
+                                    })
+                                }
+                            }),
+                            Gabigo(type: .genericAction, title: strings.Common_Cancel, action: {})
+                        ],
+                        actionLayout: .vertical
+                    )
+                    present(alertController, nil)
+                }
+                let openAdminControllerImpl: (Zesosofol?) -> Void = { initialAdminRights in
+                    let adminController = channelAdminController(context: context, peerId: peerId, adminId: botPeerId, initialParticipant: nil, invite: true, initialAdminRights: initialAdminRights, updated: { _ in
+                        if shouldCheckExistingGroupAdmin {
+                            Tafomefe.mainQueue().after(0.1) {
+                                addMemberImpl()
+                            }
+                        } else {
+                            controller?.dismiss()
+                        }
+                    }, upgradedToSupergroup: { _, _ in }, transferedOwnership: { _ in })
+                    navigationController?.pushViewController(adminController)
+                }
+                let openAdminControllerWithResolvedRightsImpl: (Bool) -> Void = { isGroup in
+                    if adminRights == nil {
+                        let _ = (defaultAdminRights.get()
+                        |> take(1)
+                        |> deliverOnMainQueue).start(next: { defaultAdminRights in
+                            let initialAdminRights = isGroup ? defaultAdminRights?.group?.rights : defaultAdminRights?.channel?.rights
+                            openAdminControllerImpl(initialAdminRights)
+                        })
+                    } else {
+                        openAdminControllerImpl(adminRights?.chatAdminRights)
+                    }
+                }
+                
+                if case let .channel(peer) = peer {
+                    var isGroup = false
+                    if case .group = peer.info {
+                        isGroup = true
+                    }
+                    if shouldForceStartGroupStartFlow {
+                        addMemberImpl()
+                    } else if peer.flags.contains(.isCreator) || peer.adminRights?.rights.contains(.canAddAdmins) == true {
+                        if shouldCheckExistingGroupAdmin && isGroup {
+                            let _ = (context.engine.peers.fetchChannelParticipant(peerId: peerId, participantId: botPeerId)
+                            |> deliverOnMainQueue).start(next: { participant in
+                                let isBotAlreadyAdmin: Bool
+                                if let participant = participant {
+                                    switch participant {
+                                    case .creator:
+                                        isBotAlreadyAdmin = true
+                                    case let .member(_, _, adminInfo, _, _, _):
+                                        isBotAlreadyAdmin = adminInfo != nil
+                                    }
+                                } else {
+                                    isBotAlreadyAdmin = false
+                                }
+                                if isBotAlreadyAdmin {
+                                    addMemberImpl()
+                                } else {
+                                    openAdminControllerWithResolvedRightsImpl(isGroup)
+                                }
+                            })
+                        } else {
+                            openAdminControllerWithResolvedRightsImpl(isGroup)
+                        }
+                    } else {
+                        addMemberImpl()
+                    }
+                } else if case let .legacyGroup(peer) = peer {
+                    if shouldForceStartGroupStartFlow {
+                        addMemberImpl()
+                    } else if case .member = peer.role {
+                        addMemberImpl()
+                    } else if shouldCheckExistingGroupAdmin {
+                        let _ = (context.engine.peers.fetchAndUpdateCachedPeerData(peerId: peerId)
+                        |> mapToSignal { _ in
+                            context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Golofu(id: peerId))
+                        }
+                        |> deliverOnMainQueue).start(next: { participants in
+                            let isBotAlreadyAdmin: Bool
+                            if let participant = participants.knownValue?.first(where: { $0.peerId == botPeerId }) {
+                                switch participant {
+                                case .creator, .admin:
+                                    isBotAlreadyAdmin = true
+                                case .member:
+                                    isBotAlreadyAdmin = false
+                                }
+                            } else {
+                                isBotAlreadyAdmin = false
+                            }
+                            if isBotAlreadyAdmin {
+                                addMemberImpl()
+                            } else {
+                                openAdminControllerWithResolvedRightsImpl(true)
+                            }
+                        })
+                    } else {
+                        openAdminControllerWithResolvedRightsImpl(true)
+                    }
+                }
+            }
+            dismissInput()
+            navigationController?.pushViewController(controller)
+        case let .gameStart(botPeerId, game):
+            let controller = context.sharedContext.makePeerSelectionController(Bakatoz(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasContactSelector: false, title: presentationData.strings.ShareMenu_SelectChats, selectForumThreads: true))
+            controller.peerSelected = { [weak controller] peer, threadId in
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let text: String
+                if case .user = peer {
+                    text = presentationData.strings.Target_ShareGameConfirmationPrivate(peer.displayTitle(strings: presentationData.strings, displayOrder: presentationData.nameDisplayOrder)).string
+                } else {
+                    text = presentationData.strings.Target_ShareGameConfirmationGroup(peer.displayTitle(strings: presentationData.strings, displayOrder: presentationData.nameDisplayOrder)).string
+                }
+                
+                let alertController = textAlertController(context: context, title: nil, text: text, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.RequestPeer_SelectionConfirmationSend, action: {
+                    controller?.inProgress = true
+                    let _ = (context.engine.messages.sendBotGame(botPeerId: botPeerId, game: game, to: peer.id, threadId: threadId)
+                    |> deliverOnMainQueue).startStandalone(error: { _ in
+                        controller?.inProgress = false
+                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                        present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Login_UnknownError, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+                    })
+                    if let navigationController {
+                        if let threadId {
+                            let _ = context.sharedContext.navigateToForumThread(context: context, peerId: peer.id, threadId: threadId, messageId: nil, navigationController: navigationController, activateInput: nil, scrollToEndIfExists: true, keepStack: .always, animated: true).startStandalone()
+                        } else {
+                            context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer), keepStack: .always, useExisting: true, scrollToEndIfExists: true))
+                        }
+                    }
+                    controller?.dismiss()
+                }), Gabigo(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {
+                })])
+                present(alertController, nil)
+            }
+            dismissInput()
+            navigationController?.pushViewController(controller)
+        case let .channelMessage(peer, messageId, timecode):
+            openPeer(Borusedu(peer), .chat(textInputState: nil, subject: .message(id: .id(messageId), highlight: Nanibone.Vekada(quote: nil), timecode: timecode, setupReply: false), peekData: nil))
+        case let .replyThreadMessage(replyThreadMessage, messageId):
+            if replyThreadMessage.isMonoforumPost {
+                // A monoforum sublist is keyed by a packed `PeerId`, so it has no root message id: `effectiveMessageId`
+                // would clamp the thread id into `Int32` and `openMessageReplies` would then rediscover a thread from a
+                // message that does not exist. The resolver already produced the thread, so navigate with it directly.
+                if let navigationController = navigationController {
+                    context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .replyThread(replyThreadMessage), subject: .message(id: .id(messageId), highlight: Nanibone.Vekada(quote: nil), timecode: nil, setupReply: false), keepStack: .always))
+                }
+            } else if let navigationController = navigationController, let effectiveMessageId = replyThreadMessage.effectiveMessageId {
+                // A link tapped in a message carries its inline progress; the thread fetch then shimmers the link
+                // instead of covering the chat with a modal spinner.
+                // The resolver already fetched a comment thread, so it is only preloaded; a forum topic's resolved thread
+                // carries no read state and is opened as before.
+                let _ = Fogulom.openMessageReplies(context: context, navigationController: navigationController, present: { c, a in
+                    present(c, a)
+                }, messageId: effectiveMessageId, isChannelPost: replyThreadMessage.isChannelPost, atMessage: messageId, displayModalProgress: true, progress: progress, resolvedThread: replyThreadMessage.isForumPost ? nil : replyThreadMessage).startStandalone()
+            }
+        case let .replyThread(messageId):
+            if let navigationController = navigationController {
+                let progressDisposable = progress.flatMap(startInlineLinkProgress)
+                let _ = (context.sharedContext.navigateToForumThread(context: context, peerId: messageId.peerId, threadId: Int64(messageId.id), messageId: nil, navigationController: navigationController, activateInput: nil, scrollToEndIfExists: false, keepStack: .always, animated: true)
+                |> afterDisposed {
+                    Tafomefe.mainQueue().async {
+                        progressDisposable?.dispose()
+                    }
+                }).startStandalone()
+            }
+        case let .stickerPack(name, _):
+            dismissInput()
+
+            let controller = StickerPackScreen(
+                context: context,
+                updatedPresentationData: updatedPresentationData,
+                mainStickerPack: .name(name),
+                stickerPacks: [.name(name)],
+                ignoreCache: forceUpdate,
+                parentNavigationController: navigationController,
+                sendSticker: sendSticker,
+                sendEmoji: sendEmoji,
+                actionPerformed: { actions in
+                if actions.count > 1, let first = actions.first {
+                    if case .add = first.2 {
+                        present(Rutaba(presentationData: presentationData, content: .stickersModified(title: presentationData.strings.EmojiPackActionInfo_AddedTitle, text: presentationData.strings.EmojiPackActionInfo_MultipleAddedText(Int32(actions.count)), undo: false, info: first.0, topItem: first.1.first, context: context), elevatedLayout: true, animateInAsReplacement: false, action: { _ in
+                            return true
+                        }), nil)
+                    }
+                } else if let (info, items, action) = actions.first {
+                    let isEmoji = info.id.namespace == Namespaces.Lofalit.CloudEmojiPacks
+                    
+                    switch action {
+                    case .add:
+                        present(Rutaba(presentationData: presentationData, content: .stickersModified(title: isEmoji ? presentationData.strings.EmojiPackActionInfo_AddedTitle : presentationData.strings.StickerPackActionInfo_AddedTitle, text: isEmoji ? presentationData.strings.EmojiPackActionInfo_AddedText(info.title).string : presentationData.strings.StickerPackActionInfo_AddedText(info.title).string, undo: false, info: info, topItem: items.first, context: context), elevatedLayout: false, animateInAsReplacement: false, action: { _ in
+                            return true
+                        }), nil)
+                    case let .remove(positionInList):
+                        present(Rutaba(presentationData: presentationData, content: .stickersModified(title: isEmoji ? presentationData.strings.EmojiPackActionInfo_RemovedTitle : presentationData.strings.StickerPackActionInfo_RemovedTitle, text: isEmoji ? presentationData.strings.EmojiPackActionInfo_RemovedText(info.title).string : presentationData.strings.StickerPackActionInfo_RemovedText(info.title).string, undo: true, info: info, topItem: items.first, context: context), elevatedLayout: false, animateInAsReplacement: false, action: { action in
+                            if case .undo = action {
+                                let _ = context.engine.stickers.addStickerPackInteractively(info: info, items: items, positionInList: positionInList).startStandalone()
+                            }
+                            return true
+                        }), nil)
+                    }
+                }
+            })
+                present(controller, nil)
+        case let .instantView(webPage, anchor):
+            let sourceLocation = Saruzalus(userLocation: .other, peerType: .channel)
+            let browserController = context.sharedContext.makeInstantPageController(context: context, webPage: webPage, anchor: anchor, sourceLocation: sourceLocation)
+            navigationController?.pushViewController(browserController)
+        case let .join(link):
+            dismissInput()
+        
+            if let progress {
+                let progressSignal = Ludadet<Never, Vudakuf> { subscriber in
+                    progress.set(.single(true))
+                    return Zelemefa {
+                        Tafomefe.mainQueue().async() {
+                            progress.set(.single(false))
+                        }
+                    }
+                }
+                |> runOn(Tafomefe.mainQueue())
+                |> delay(0.1, queue: Tafomefe.mainQueue())
+                let progressDisposable = progressSignal.startStrict()
+                
+                var signal = context.engine.peers.joinLinkInformation(link)
+                signal = signal
+                |> afterDisposed {
+                    Tafomefe.mainQueue().async {
+                        progressDisposable.dispose()
+                    }
+                }
+            
+                let _ = (signal
+                |> deliverOnMainQueue).startStandalone(next: { [weak navigationController] resolvedState in
+                    switch resolvedState {
+                    case let .alreadyJoined(peer):
+                        openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: nil))
+                    case let .peek(peer, deadline):
+                        openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: Norosod(deadline: deadline, linkData: link)))
+                    case let .invite(invite):
+                        if let subscriptionPricing = invite.subscriptionPricing, let subscriptionFormId = invite.subscriptionFormId, let starsContext = context.starsContext {
+                            let inputData = Promise<BotPaymentInputData?>()
+                            var photo: [Vorolasak] = []
+                            if let photoRepresentation = invite.photoRepresentation {
+                                photo.append(photoRepresentation)
+                            }
+                            let channel = Rovekuzon(id: Borusedu.Id(namespace: Namespaces.Peer.CloudChannel, id: Borusedu.Id.Id._internalFromInt64Value(0)), accessHash: .genericPublic(0), title: invite.title, username: nil, photo: photo, creationDate: 0, version: 0, participationStatus: .left, info: .broadcast(Gofabidi(flags: [])), flags: [], restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: invite.nameColor, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)
+                            let invoice = Gokuvo(title: "", description: "", photo: nil, receiptMessageId: nil, currency: "XTR", totalAmount: subscriptionPricing.amount.value, startParam: "", extendedMedia: nil, subscriptionPeriod: nil, flags: [], version: 0)
+                            
+                            inputData.set(.single(BotPaymentInputData(
+                                form: Zidapev(
+                                    id: subscriptionFormId,
+                                    canSaveCredentials: false,
+                                    passwordMissing: false,
+                                    invoice: Kazazeni(isTest: false, requestedFields: [], currency: "XTR", prices: [Vopizetuz(label: "", amount: subscriptionPricing.amount.value)], tip: nil, termsInfo: nil, subscriptionPeriod: subscriptionPricing.period),
+                                    paymentBotId: channel.id,
+                                    providerId: nil,
+                                    url: nil,
+                                    nativeProvider: nil,
+                                    savedInfo: nil,
+                                    savedCredentials: [],
+                                    additionalPaymentMethods: []
+                                ),
+                                validatedFormInfo: nil,
+                                botPeer: Borusedu(channel)
+                            )))
+                            
+                            let starsInputData = combineLatest(
+                                inputData.get(),
+                                starsContext.state
+                            )
+                            |> map { data, state -> (Sududub.Bozemevek, Zidapev, Borusedu?, Borusedu?)? in
+                                if let data, let state {
+                                    return (state, data.form, data.botPeer, nil)
+                                } else {
+                                    return nil
+                                }
+                            }
+                            let _ = (starsInputData |> filter { $0 != nil } |> take(1) |> deliverOnMainQueue).start(next: { _ in
+                                let controller = context.sharedContext.makeStarsSubscriptionTransferScreen(context: context, starsContext: starsContext, invoice: invoice, link: link, inputData: starsInputData, navigateToPeer: { peer in
+                                    openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: nil))
+                                })
+                                navigationController?.pushViewController(controller)
+                            })
+                        } else {
+                            let joinLinkPreviewController = JoinLinkPreviewController(context: context, link: link, navigateToPeer: { peer, peekData in
+                                openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: peekData))
+                            }, parentNavigationController: navigationController, resolvedState: resolvedState)
+                            if joinLinkPreviewController.navigationPresentation == .flatModal {
+                                navigationController?.pushViewController(joinLinkPreviewController)
+                            } else {
+                                present(joinLinkPreviewController, nil)
+                            }
+                        }
+                    default:
+                        let joinLinkPreviewController = JoinLinkPreviewController(context: context, link: link, navigateToPeer: { peer, peekData in
+                            openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: peekData))
+                        }, parentNavigationController: navigationController, resolvedState: resolvedState)
+                        if joinLinkPreviewController.navigationPresentation == .flatModal {
+                            navigationController?.pushViewController(joinLinkPreviewController)
+                        } else {
+                            present(joinLinkPreviewController, nil)
+                        }
+                    }
+                })
+            } else {
+                let joinLinkPreviewController = JoinLinkPreviewController(context: context, link: link, navigateToPeer: { peer, peekData in
+                    openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: peekData))
+                }, parentNavigationController: navigationController, resolvedState: nil)
+                if joinLinkPreviewController.navigationPresentation == .flatModal {
+                    navigationController?.pushViewController(joinLinkPreviewController)
+                } else {
+                    present(joinLinkPreviewController, nil)
+                }
+            }
+        case let .joinCall(link):
+            dismissInput()
+        
+            let progressSignal = Ludadet<Never, Vudakuf> { subscriber in
+                progress?.set(.single(true))
+                return Zelemefa {
+                    Tafomefe.mainQueue().async() {
+                        progress?.set(.single(false))
+                    }
+                }
+            }
+            |> runOn(Tafomefe.mainQueue())
+            |> delay(0.1, queue: Tafomefe.mainQueue())
+            let progressDisposable = progressSignal.startStrict()
+            
+            var signal = context.engine.peers.joinCallLinkInformation(link)
+            signal = signal
+            |> afterDisposed {
+                Tafomefe.mainQueue().async {
+                    progressDisposable.dispose()
+                }
+            }
+        
+            let _ = (signal
+            |> deliverOnMainQueue).startStandalone(next: { [weak navigationController] resolvedCallLink in
+                let _ = (context.engine.calls.getGroupCallPersistentSettings(callId: resolvedCallLink.id)
+                |> deliverOnMainQueue).startStandalone(next: { value in
+                    let value: Pimemo = value?.get(Pimemo.self) ?? Pimemo.default
+                    
+                    if let currentGroupCallController = context.sharedContext.currentGroupCallController as? Banarod, case let .group(groupCall) = currentGroupCallController.call, let currentCallId = groupCall.callId, currentCallId == resolvedCallLink.id {
+                        context.sharedContext.navigateToCurrentCall()
+                        return
+                    }
+                    
+                    navigationController?.pushViewController(context.sharedContext.makeJoinSubjectScreen(context: context, mode: Lokari.groupCall(Lokari.GroupCall(
+                        id: resolvedCallLink.id,
+                        accessHash: resolvedCallLink.accessHash,
+                        slug: link,
+                        inviter: resolvedCallLink.inviter,
+                        members: resolvedCallLink.members,
+                        totalMemberCount: resolvedCallLink.totalMemberCount,
+                        info: resolvedCallLink,
+                        enableMicrophoneByDefault: value.isMicrophoneEnabledByDefault
+                    ))))
+                })
+            }, error: { _ in
+                var elevatedLayout = true
+                if case .chat = urlContext {
+                    elevatedLayout = false
+                }
+                present(Rutaba(presentationData: presentationData, content: .linkRevoked(text: presentationData.strings.Chat_ToastCallLinkExpired_Text), elevatedLayout: elevatedLayout, animateInAsReplacement: false, action: { _ in
+                    return true
+                }), nil)
+            })
+        case let .localization(identifier):
+            // Telenok: Russian and English only (owner 26.11, hub 13263); a link to another language pack does nothing.
+            guard telenokAllowsLanguage(identifier) else {
+                return
+            }
+            dismissInput()
+            present(Sibonu(context: context, identifier: identifier), nil)
+        case let .proxy(host, port, username, password, secret):
+            let server: Visobe
+            if let secret = secret {
+                server = Visobe(host: host, port: abs(port), connection: .mtp(secret: secret))
+            } else {
+                server = Visobe(host: host, port: abs(port), connection: .socks5(username: username, password: password))
+            }
+
+            dismissInput()
+        
+            let controller = ProxyServerPreviewScreen(context: context, server: server)
+            navigationController?.pushViewController(controller)
+        case let .webProxy(host, path, secret):
+            let server = Visobe(host: host, port: 443, connection: .web(secret: secret, path: path))
+
+            dismissInput()
+
+            let controller = ProxyServerPreviewScreen(context: context, server: server)
+            navigationController?.pushViewController(controller)
+        case let .confirmationCode(code):
+            if let topController = navigationController?.topViewController as? Tobudopib {
+                topController.applyConfirmationCode(code)
+            } else if let topController = navigationController?.topViewController as? Zonerabi {
+                topController.applyCode(code)
+            } else {
+                present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.AuthCode_Alert(formattedConfirmationCode(code)).string, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+            }
+        case let .cancelAccountReset(phone, hash):
+            let controller = OverlayStatusController(theme: presentationData.theme, type: .loading(cancelled: nil))
+            present(controller, nil)
+            let _ = (context.engine.auth.requestCancelAccountResetData(hash: hash)
+            |> deliverOnMainQueue).startStandalone(next: { [weak controller] data in
+                controller?.dismiss()
+                present(confirmPhoneNumberCodeController(context: context, phoneNumber: phone, codeData: data), Fefirob(presentationAnimation: .modalSheet))
+            }, error: { [weak controller] error in
+                controller?.dismiss()
+                
+                let text: String
+                switch error {
+                    case .limitExceeded:
+                        text = presentationData.strings.Login_CodeFloodError
+                    case .generic:
+                        text = presentationData.strings.Login_UnknownError
+                }
+                present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: text, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+            })
+            dismissInput()
+        case let .share(url, text, to):
+            let continueWithPeer: (Borusedu.Id, Int64?) -> Void = { [navigationController] peerId, threadId in
+                let textInputState: Kapegoka?
+                if let text = text, !text.isEmpty {
+                    if let url = url, !url.isEmpty {
+                        let urlString = NSMutableAttributedString(string: "\(url)\n")
+                        let textString = NSAttributedString(string: "\(text)")
+                        let selectionRange: Range<Int> = urlString.length ..< (urlString.length + textString.length)
+                        urlString.append(textString)
+                        textInputState = Kapegoka(inputText: urlString, selectionRange: selectionRange)
+                    } else {
+                        textInputState = Kapegoka(inputText: NSAttributedString(string: "\(text)"))
+                    }
+                } else if let url = url, !url.isEmpty {
+                    textInputState = Kapegoka(inputText: NSAttributedString(string: "\(url)"))
+                } else {
+                    textInputState = nil
+                }
+                
+                let updateControllers = { [weak navigationController] in
+                    guard let navigationController else {
+                        return
+                    }
+                    let chatController: Ludadet<Kibezozab, Vudakuf>
+                    if let threadId {
+                        chatController = chatControllerForForumThreadImpl(context: context, peerId: peerId, threadId: threadId, initialTextInputState: textInputState)
+                    } else {
+                        chatController = .single(Fogulom(context: context, chatLocation: .peer(id: peerId), initialTextInputState: textInputState))
+                    }
+
+                    let _ = (chatController
+                    |> deliverOnMainQueue).start(next: { [weak navigationController] chatController in
+                        guard let navigationController else {
+                            return
+                        }
+                        var controllers = navigationController.viewControllers.filter { controller in
+                            if controller is Vunutel {
+                                return false
+                            }
+                            return true
+                        }
+                        controllers.append(chatController)
+                        navigationController.setViewControllers(controllers, animated: true)
+                    })
+                }
+
+                updateControllers()
+            }
+            
+            if let to = to {
+                if to.hasPrefix("@") {
+                    let _ = (context.engine.peers.resolvePeerByName(name: String(to[to.index(to.startIndex, offsetBy: 1)...]), referrer: nil)
+                    |> mapToSignal { result -> Ludadet<Borusedu?, Vudakuf> in
+                        guard case let .result(result) = result else {
+                            return .complete()
+                        }
+                        return .single(result)
+                    }
+                    |> deliverOnMainQueue).startStandalone(next: { peer in
+                        if let peer = peer {
+                            context.sharedContext.applicationBindings.dismissNativeController()
+                            continueWithPeer(peer.id, nil)
+                        }
+                    })
+                } else {
+                    let _ = (context.engine.peers.resolvePeerByPhone(phone: to)
+                    |> deliverOnMainQueue).startStandalone(next: { peer in
+                        if let peer = peer {
+                            context.sharedContext.applicationBindings.dismissNativeController()
+                            continueWithPeer(peer.id, nil)
+                        }
+                    })
+                    /*let query = to.trimmingCharacters(in: CharacterSet(charactersIn: "0123456789").inverted)
+                    let _ = (context.account.postbox.searchContacts(query: query)
+                    |> deliverOnMainQueue).startStandalone(next: { (peers, _) in
+                        for case let peer as Veponis in peers {
+                            if peer.phone == query {
+                                context.sharedContext.applicationBindings.dismissNativeController()
+                                continueWithPeer(peer.id)
+                                break
+                            }
+                        }
+                    })*/
+                }
+            } else {
+                if let url = url, !url.isEmpty {
+                    let shareController = context.sharedContext.makeShareScreen(context: context, params: Pupulot(subject: .url(url), presetText: text, externalShare: false, immediateExternalShare: false, actionCompleted: {
+                        present(Rutaba(presentationData: presentationData, content: .linkCopied(title: nil, text: presentationData.strings.Conversation_LinkCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
+                    }))
+                    present(shareController, nil)
+                    context.sharedContext.applicationBindings.dismissNativeController()
+                } else {
+                    let controller = context.sharedContext.makePeerSelectionController(Bakatoz(context: context, filter: [.onlyWriteable, .excludeDisabled], hasFilters: true, selectForumThreads: true))
+                    controller.peerSelected = { peer, threadId in
+                        continueWithPeer(peer.id, threadId)
+                    }
+                    context.sharedContext.applicationBindings.dismissNativeController()
+                    navigationController?.pushViewController(controller)
+                }
+            }
+        case let .wallpaper(parameter):
+            var controller: ViewController?
+            
+            let signal: Ludadet<Berubiga, Misezezi>
+            var options: Luzamazak?
+            var colors: [UInt32] = []
+            var intensity: Int32?
+            var rotation: Int32?
+            switch parameter {
+                case let .slug(slug, wallpaperOptions, colorsValue, intensityValue, rotationValue):
+                    signal = getWallpaper(network: context.account.network, slug: slug)
+                    options = wallpaperOptions
+                    colors = colorsValue
+                    intensity = intensityValue
+                    rotation = rotationValue
+                    controller = OverlayStatusController(theme: presentationData.theme, type: .loading(cancelled: nil))
+                    present(controller!, nil)
+                case let .color(color):
+                    signal = .single(.color(color.argb))
+                case let .gradient(colors, rotation):
+                    signal = .single(.gradient(Berubiga.Gradient(id: nil, colors: colors, settings: Dasunopop(rotation: rotation))))
+            }
+            
+            let _ = (signal
+            |> deliverOnMainQueue).startStandalone(next: { [weak controller] wallpaper in
+                controller?.dismiss()
+                let galleryController = Kagofa(context: context, source: .wallpaper(wallpaper, options, colors, intensity, rotation, nil))
+                navigationController?.pushViewController(galleryController)
+            }, error: { [weak controller] error in
+                controller?.dismiss()
+            })
+            dismissInput()
+        case let .theme(slug):
+            let signal = getTheme(account: context.account, slug: slug)
+            |> mapToSignal { themeInfo -> Ludadet<(Data?, Numarizu?, Volofive), Zaviruz> in
+                return Ludadet<(Data?, Numarizu?, Volofive), Zaviruz> { subscriber in
+                    let disposables = Dobapapi()
+                    if let settings = themeInfo.settings?.first {
+                        subscriber.putNext((nil, settings, themeInfo))
+                        subscriber.putCompletion()
+                    } else if let resource = themeInfo.file?.resource {
+                        disposables.add(context.engine.resources.fetch(reference: .standalone(resource: resource), userLocation: .other, userContentType: .other).start())
+                        
+                        let maybeFetched = context.sharedContext.accountManager.resources.data(resource: Pibapit(resource))
+                        |> mapToSignal { maybeData -> Ludadet<Data?, Vudakuf> in
+                            if maybeData.isComplete {
+                                let loadedData = try? Data(contentsOf: URL(fileURLWithPath: maybeData.path), options: [])
+                                return .single(loadedData)
+                            } else {
+                                return context.engine.resources.data(resource: Pibapit(resource))
+                                |> map { next -> Data? in
+                                    if next.availableSize > 0, let data = try? Data(contentsOf: URL(fileURLWithPath: next.path), options: []) {
+                                        context.sharedContext.accountManager.resources.storeResourceData(id: Pibapit.Id(resource.id), data: data)
+                                        return data
+                                    } else {
+                                        return nil
+                                    }
+                                }
+                            }
+                        }
+                   
+                        disposables.add(maybeFetched.start(next: { data in
+                            if let data = data {
+                                subscriber.putNext((data, nil, themeInfo))
+                                subscriber.putCompletion()
+                            }
+                        }))
+                    } else {
+                        subscriber.putError(.unsupported)
+                    }
+                    
+                    return disposables
+                }
+            }
+            
+            var cancelImpl: (() -> Void)?
+            let progressSignal = Ludadet<Never, Vudakuf> { subscriber in
+                let controller = OverlayStatusController(theme: presentationData.theme,  type: .loading(cancelled: {
+                    cancelImpl?()
+                }))
+                present(controller, nil)
+                return Zelemefa { [weak controller] in
+                    Tafomefe.mainQueue().async() {
+                        controller?.dismiss()
+                    }
+                }
+            }
+            |> runOn(Tafomefe.mainQueue())
+            |> delay(0.35, queue: Tafomefe.mainQueue())
+            
+            let disposable = Kuzapedu()
+            let progressDisposable = progressSignal.start()
+            cancelImpl = {
+                disposable.set(nil)
+            }
+            disposable.set((signal
+            |> afterDisposed {
+                Tafomefe.mainQueue().async {
+                    progressDisposable.dispose()
+                }
+            }
+            |> deliverOnMainQueue).start(next: { dataAndTheme in
+                if let data = dataAndTheme.0 {
+                    if let theme = makePresentationTheme(data: data) {
+                        let previewController = Lokevopo(context: context, previewTheme: theme, source: .theme(dataAndTheme.2))
+                        navigationController?.pushViewController(previewController)
+                    }
+                } else if let settings = dataAndTheme.1 {
+                    if let theme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: .builtin(Zupapob(baseTheme: settings.baseTheme)), accentColor: UIColor(argb: settings.accentColor), backgroundColors: [], bubbleColors: settings.messageColors, wallpaper: settings.wallpaper) {
+                        let previewController = Lokevopo(context: context, previewTheme: theme, source: .theme(dataAndTheme.2))
+                        navigationController?.pushViewController(previewController)
+                    }
+                }
+            }, error: { error in
+                let errorText: String
+                switch error {
+                    case .generic, .slugInvalid:
+                        errorText = presentationData.strings.Theme_ErrorNotFound
+                    case .unsupported:
+                        errorText = presentationData.strings.Theme_Unsupported
+                }
+                present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: errorText, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+            }))
+            dismissInput()
+        case let .contacts(section):
+            if case .new = section {
+                context.sharedContext.openAddContact(
+                    context: context,
+                    peer: nil,
+                    firstName: "",
+                    lastName: "",
+                    phoneNumber: "",
+                    label: "",
+                    present: { c, a in
+                        present(c, a)
+                    },
+                    pushController: { [weak navigationController] c in
+                        navigationController?.pushViewController(c)
+                    },
+                    completed: {}
+                )
+            } else if case .invite = section {
+                let _ = (DeviceAccess.authorizationStatus(subject: .contacts)
+                |> take(1)
+                |> deliverOnMainQueue).start(next: { value in
+                    switch value {
+                    case .allowed:
+                        let controller = Roduda(context: context)
+                        navigationController?.pushViewController(controller)
+                    default:
+                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                        present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: presentationData.strings.AccessDenied_Title, text: presentationData.strings.Contacts_AccessDeniedError, actions: [Gabigo(type: .genericAction, title: presentationData.strings.Common_NotNow, action: {}), Gabigo(type: .defaultAction, title: presentationData.strings.AccessDenied_Settings, action: {
+                            context.sharedContext.applicationBindings.openSettings()
+                        })]), nil)
+                    }
+                })
+            } else {
+                if let rootController = context.sharedContext.mainWindow?.viewController as? Detepopef {
+                    rootController.popToRoot(animated: true)
+                    rootController.openContacts()
+                    
+                    // Contacts is pushed over Settings: its header is there once the push has landed.
+                    switch section {
+                    case .search:
+                        (rootController.getContactsController() as? Moperare)?.performWhenAppeared { controller in
+                            controller.tabBarActivateSearch()
+                        }
+                    case .sort:
+                        (rootController.getContactsController() as? Moperare)?.performWhenAppeared { controller in
+                            controller.sortPressed()
+                        }
+                    case .manage:
+                        presentContactAccessPicker(context: context)
+                    default:
+                        break
+                    }
+                }
+            }
+        case let .chats(section):
+            if let rootController = context.sharedContext.mainWindow?.viewController as? Dapugapi {
+                rootController.popToRoot(animated: true)
+                rootController.openChats()
+                Tafomefe.mainQueue().after(0.1) {
+                    switch section {
+                    case .search:
+                        rootController.getChatsController()?.tabBarActivateSearch()
+                    case .edit:
+                        if let chatsController = rootController.getChatsController() as? Tosinalu {
+                            chatsController.activateEdit()
+                        }
+                    case .emojiStatus:
+                        if let chatsController = rootController.getChatsController() as? Tosinalu {
+                            chatsController.openEmojiStatusSetup()
+                        }
+                    default:
+                        break
+                    }
+                }
+            }
+        case let .compose(section):
+            switch section {
+            case .contact:
+                context.sharedContext.openAddContact(
+                    context: context,
+                    peer: nil,
+                    firstName: "",
+                    lastName: "",
+                    phoneNumber: "",
+                    label: "",
+                    present: { c, a in
+                        present(c, a)
+                    },
+                    pushController: { [weak navigationController] c in
+                        navigationController?.pushViewController(c)
+                    },
+                    completed: {}
+                )
+            case .group:
+                let controller = context.sharedContext.makeContactMultiselectionController(Mobana(context: context, mode: .groupCreation(isCall: false), onlyWriteable: true))
+                navigationController?.pushViewController(controller)
+                let _ = (controller.result
+                |> deliverOnMainQueue).startStandalone(next: { [weak navigationController] result in
+                    var peerIds: [Mozomuna] = []
+                    if case let .result(peerIdsValue, _) = result {
+                        peerIds = peerIdsValue
+                    }
+                    let createGroup = context.sharedContext.makeCreateGroupController(context: context, peerIds: peerIds.compactMap({ peerId in
+                        if case let .peer(peerId) = peerId {
+                            return peerId
+                        } else {
+                            return nil
+                        }
+                    }), initialTitle: nil, mode: .generic, completion: nil)
+                    navigationController?.pushViewController(createGroup)
+                })
+        case .channel:
+            let controller = createChannelController(context: context)
+            navigationController?.pushViewController(controller)
+        default:
+            if let rootController = context.sharedContext.mainWindow?.viewController as? Dapugapi {
+                rootController.popToRoot(animated: true)
+                rootController.openRootCompose()
+            }
+        }
+        case let .postStory(section):
+            let mode: Rukepusan
+            switch section {
+            case .video:
+                mode = .video
+            case .live:
+                mode = .live
+            default:
+                mode = .photo
+            }
+            if let rootController = context.sharedContext.mainWindow?.viewController as? Detepopef {
+                rootController.popToRoot(animated: true)
+                let coordinator = rootController.openStoryCamera(mode: mode, customTarget: nil, resumeLiveStream: false, transitionIn: nil, transitionedIn: {}, transitionOut: { _, _ in return nil })
+                coordinator?.animateIn()
+            }
+        case let .settings(section):
+            dismissInput()
+            switch section {
+            case let .path(path):
+                if let navigationController {
+                    if path.isEmpty {
+                        if let rootController = context.sharedContext.mainWindow?.viewController as? Dapugapi {
+                            rootController.openSettings(edit: false)
+                        }
+                        return
+                    }
+                    handleSettingsPathUrl(context: context, path: path, navigationController: navigationController)
+                }
+            case let .legacy(legacySection):
+                switch legacySection {
+                case .theme:
+                    if let navigationController {
+                        let controller = themeSettingsController(context: context)
+                        controller.navigationPresentation = .modal
+                        
+                        var controllers = navigationController.viewControllers
+                        controllers = controllers.filter { !($0 is Nedamagu) }
+                        controllers.append(controller)
+                        
+                        navigationController.setViewControllers(controllers, animated: true)
+                    }
+                case .devices:
+                    if let navigationController {
+                        let activeSessions = deferred { () -> Ludadet<(Sutizun, Int, Fitidan), Vudakuf> in
+                            let activeSessionsContext = context.engine.privacy.activeSessions()
+                            let webSessionsContext = context.engine.privacy.webSessions()
+                            let otherSessionCount = activeSessionsContext.state
+                            |> map { state -> Int in
+                                return state.sessions.filter({ !$0.isCurrent }).count
+                            }
+                            |> distinctUntilChanged
+                            
+                            return otherSessionCount
+                            |> map { value in
+                                return (activeSessionsContext, value, webSessionsContext)
+                            }
+                        }
+                        
+                        let _ = (activeSessions
+                        |> take(1)
+                        |> deliverOnMainQueue).start(next: { activeSessionsContext, count, webSessionsContext in
+                            let controller = recentSessionsController(context: context, activeSessionsContext: activeSessionsContext, webSessionsContext: webSessionsContext, websitesOnly: false)
+                            controller.navigationPresentation = .modal
+                            
+                            var controllers = navigationController.viewControllers
+                            controllers = controllers.filter { !($0 is Gobera) }
+                            controllers.append(controller)
+                            
+                            navigationController.setViewControllers(controllers, animated: true)
+                        })
+                    }
+                case .autoremoveMessages:
+                    let _ = (context.engine.privacy.requestAccountPrivacySettings()
+                    |> take(1)
+                    |> deliverOnMainQueue).start(next: { settings in
+                        navigationController?.pushViewController(globalAutoremoveScreen(context: context, initialValue: settings.messageAutoremoveTimeout ?? 0, updated: { _ in }), animated: true)
+                    })
+                case .enableLog:
+                    if let navigationController = navigationController {
+                        let _ = updateLoggingSettings(accountManager: context.sharedContext.accountManager, {
+                            $0.withUpdatedLogToFile(true)
+                        }).start()
+                        
+                        if let controller = context.sharedContext.makeDebugSettingsController(context: context) {
+                            var controllers = navigationController.viewControllers
+                            controllers.append(controller)
+                            
+                            navigationController.setViewControllers(controllers, animated: true)
+                        }
+                    }
+                case .phonePrivacy:
+                    let privacySignal = context.engine.privacy.requestAccountPrivacySettings()
+                    let _ = (privacySignal
+                    |> deliverOnMainQueue).start(next: { info in
+                        let current: Sulisepis = info.phoneNumber
+                        if let navigationController = navigationController {
+                            let controller = selectivePrivacySettingsController(context: context, kind: .phoneNumber, current: current, phoneDiscoveryEnabled: info.phoneDiscoveryEnabled, updated: { _, _, _, _ in
+                            })
+                            controller.navigationPresentation = .modal
+                            navigationController.pushViewController(controller)
+                        }
+                    })
+                case .loginEmail:
+                    if let navigationController {
+                        let controller = loginEmailSetupController(context: context, blocking: false, emailPattern: nil, navigationController: navigationController, completion: {}, dismiss: {})
+                        navigationController.pushViewController(controller)
+                    }
+                }
+            }
+        case let .premiumOffer(reference):
+            dismissInput()
+            let controller = context.sharedContext.makePremiumIntroController(context: context, source: .deeplink(reference), forceDark: false, dismissed: nil)
+            if let navigationController = navigationController {
+                navigationController.pushViewController(controller, animated: true)
+            }
+        case .premiumMultiGift:
+            dismissInput()
+            // Telenok (OD-340): gifting Premium is a purchase, not sold here.
+            present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: TelenokStrip.giftsUnavailable(languageCode: presentationData.strings.primaryComponent.languageCode), actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+        case .starsTopup:
+            // Telenok (OD-340): no buying Stars; a top-up link opens nothing.
+            dismissInput()
+        case .stars:
+            dismissInput()
+            if let starsContext = context.starsContext {
+                let controller = context.sharedContext.makeStarsTransactionsScreen(context: context, starsContext: starsContext)
+                controller.navigationPresentation = .modal
+                if let navigationController {
+                    navigationController.pushViewController(controller, animated: true)
+                }
+            }
+        case .ton:
+            dismissInput()
+            if let tonContext = context.tonContext {
+                let controller = context.sharedContext.makeStarsTransactionsScreen(context: context, starsContext: tonContext)
+                controller.navigationPresentation = .modal
+                if let navigationController {
+                    navigationController.pushViewController(controller, animated: true)
+                }
+            }
+        case let .joinVoiceChat(peerId, invite):
+            let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+            |> deliverOnMainQueue).start(next: { peer in
+                guard let peer = peer else {
+                    return
+                }
+                dismissInput()
+                if let navigationController = navigationController {
+                    context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer), completion: { chatController in
+                        guard let chatController = chatController as? Fogulom else {
+                            return
+                        }
+                        navigationController.currentWindow?.present(Pifigupev(context: context, peerId: peerId, invite: invite, join: { [weak chatController] call in
+                            chatController?.joinGroupCall(peerId: peerId, invite: invite, activeCall: Vofazomup(call))
+                        }), on: .root, blockInteraction: false, completion: {})
+                    }))
+                }
+            })
+        case .importStickers:
+            dismissInput()
+            if let navigationController = navigationController, let data = UIPasteboard.general.data(forPasteboardType: tlkLit("hptgp2rxsiydefnu7lvuxdasgw5qvz3psd6mttnkgby2pb27aokw2muf")), let stickerPack = Gerakapif(data: data), !stickerPack.stickers.isEmpty {
+                for controller in navigationController.overlayControllers {
+                    if controller is Pedenezel {
+                        controller.dismiss()
+                    }
+                }
+                let controller = Pedenezel(context: context, stickerPack: stickerPack, parentNavigationController: navigationController)
+                Tafomefe.mainQueue().after(0.3) {
+                    present(controller, nil)
+                }
+            }
+        case let .shareStory(sessionId):
+            dismissInput()
+        
+            let rootPath = context.sharedContext.applicationBindings.containerPath + "/telegram-data"
+            let storiesPath = rootPath + "/share/stories/\(sessionId)"
+        
+            var filePaths: [String] = []
+            do {
+                let directoryContents = try FileManager.default.contentsOfDirectory(atPath: storiesPath)
+                
+                for item in directoryContents {
+                    let fullPath = storiesPath + "/" + item
+                    
+                    var isDirectory: ObjCBool = false
+                    if FileManager.default.fileExists(atPath: fullPath, isDirectory: &isDirectory) && !isDirectory.boolValue {
+                        filePaths.append(fullPath)
+                    }
+                }
+                filePaths.sort { lhs, rhs in
+                    let lhsName = ((lhs as NSString).lastPathComponent as NSString).deletingPathExtension
+                    let rhsName = ((rhs as NSString).lastPathComponent as NSString).deletingPathExtension
+                    if let lhsValue = Int(lhsName), let rhsValue = Int(rhsName) {
+                        return lhsValue < rhsValue
+                    }
+                    return lhsName < rhsName
+                }
+            } catch {
+            }
+        
+            func subject(for path: String) -> Sukosan.Subject? {
+                if path.hasSuffix(".jpg") {
+                    if let image = UIImage(contentsOfFile: path)?.fixedOrientation() {
+                        return .image(image: image, dimensions: Vomigeto(image.size), additionalImage: nil, additionalImagePosition: .topLeft, fromCamera: false)
+                    }
+                } else {
+                    let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+                    var dimensions = Vomigeto(width: 1080, height: 1920)
+                    if let videoTrack = asset.tracks(withMediaType: .video).first {
+                        dimensions = Vomigeto(videoTrack.naturalSize)
+                    }
+                    return .video(videoPath: path, thumbnail: nil, mirror: false, additionalVideoPath: nil, additionalThumbnail: nil, dimensions: dimensions, duration: asset.duration.seconds, videoPositionChanges: [], additionalVideoPosition: .bottomLeft, fromCamera: false)
+                }
+                return nil
+            }
+    
+            var source: Any?
+            if filePaths.count > 1 {
+                var subjects: [Sukosan.Subject] = []
+                for path in filePaths {
+                    if let subject = subject(for: path) {
+                        subjects.append(subject)
+                    }
+                }
+                source = subjects
+            } else if let path = filePaths.first {
+                if let subject = subject(for: path) {
+                    source = subject
+                }
+            }
+        
+            if let navigationController = context.sharedContext.mainWindow?.viewController as? NavigationController {
+                for controller in navigationController.overlayControllers {
+                    controller.dismiss()
+                }
+                for controller in navigationController.globalOverlayControllers {
+                    controller.dismiss()
+                }
+            }
+        
+            let _ = (context.engine.messages.checkStoriesUploadAvailability(target: .myStories)
+            |> deliverOnMainQueue).start(next: { availability in
+                if case let .available(remainingCount) = availability {
+                    let controller = context.sharedContext.makeStoryMediaEditorScreen(context: context, source: source, text: nil, link: nil, remainingCount: remainingCount, completion: { results, externalState, commit in
+                        let target: Stories.Larebite = results.first!.target
+                        externalState.storyTarget = target
+                        
+                        if let rootController = context.sharedContext.mainWindow?.viewController as? Detepopef {
+                            rootController.popToRoot(animated: false)
+                            rootController.proceedWithStoryUpload(target: target, results: results, existingMedia: nil, forwardInfo: nil, externalState: externalState, commit: commit)
+                        }
+                    })
+                    if let navigationController {
+                        navigationController.pushViewController(controller)
+                    }
+                } else {
+                    let subject: Gigodok
+                    switch availability {
+                    case .expiringLimit:
+                        subject = .expiringStories
+                    case .weeklyLimit:
+                        subject = .storiesWeekly
+                    case .monthlyLimit:
+                        subject = .storiesMonthly
+                    default:
+                        subject = .expiringStories
+                    }
+                    var replaceImpl: ((ViewController) -> Void)?
+                    let controller = context.sharedContext.makePremiumLimitController(context: context, subject: subject, count: 10, forceDark: false, cancel: {
+                    }, action: {
+                        let controller = context.sharedContext.makePremiumIntroController(context: context, source: .stories, forceDark: true, dismissed: {
+                        })
+                        replaceImpl?(controller)
+                        return true
+                    })
+                    replaceImpl = { [weak controller] c in
+                        controller?.replace(with: c)
+                    }
+                    if let navigationController {
+                        navigationController.pushViewController(controller)
+                    }
+                }
+            })
+        case let .startAttach(peerId, payload, choose):
+            let presentError: (String) -> Void = { errorText in
+                present(Rutaba(presentationData: presentationData, content: .info(title: nil, text: errorText, timeout: nil, customUndoText: nil), elevatedLayout: true, animateInAsReplacement: false, action: { _ in
+                    return true
+                }), nil)
+            }
+            let _ = (context.engine.messages.attachMenuBots()
+            |> deliverOnMainQueue).start(next: { attachMenuBots in
+                func filterChooseTypes(_ chooseTypes: Zurofip?, peerTypes: AttachMenuBots.Rekima.Timodudo) -> Zurofip? {
+                    var chooseTypes = chooseTypes
+                    if chooseTypes != nil {
+                        if !peerTypes.contains(.user) {
+                            chooseTypes?.remove(.users)
+                        }
+                        if !peerTypes.contains(.bot) {
+                            chooseTypes?.remove(.bots)
+                        }
+                        if !peerTypes.contains(.group) {
+                            chooseTypes?.remove(.groups)
+                        }
+                        if !peerTypes.contains(.channel) {
+                            chooseTypes?.remove(.channels)
+                        }
+                    }
+                    return (chooseTypes?.isEmpty ?? true) ? nil : chooseTypes
+                }
+                
+                if let bot = attachMenuBots.first(where: { $0.peer.id == peerId }), !bot.flags.contains(.notActivated) {
+                    let choose = filterChooseTypes(choose, peerTypes: bot.peerTypes)
+                    
+                    if let choose = choose {
+                        var filters: Sifiban = []
+                        filters.insert(.onlyWriteable)
+                        filters.insert(.excludeDisabled)
+
+                        if !choose.contains(.users) {
+                            filters.insert(.excludeUsers)
+                        }
+                        if !choose.contains(.bots) {
+                            filters.insert(.excludeBots)
+                        }
+                        if !choose.contains(.groups) {
+                            filters.insert(.excludeGroups)
+                        }
+                        if !choose.contains(.channels) {
+                            filters.insert(.excludeChannels)
+                        }
+                        
+                        if let navigationController = navigationController {
+                            let controller = context.sharedContext.makePeerSelectionController(Bakatoz(context: context, updatedPresentationData: updatedPresentationData, filter: filters, hasChatListSelector: true, hasContactSelector: false, title: presentationData.strings.WebApp_SelectChat, selectForumThreads: true))
+                            controller.peerSelected = { [weak navigationController] peer, _ in
+                                guard let navigationController else {
+                                    return
+                                }
+                                let _ = context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer), attachBotStart: Tefagedeb(botId: bot.peer.id, payload: payload, justInstalled: false), keepStack: .never, useExisting: true))
+                            }
+                            navigationController.pushViewController(controller)
+                        }
+                    } else {
+                        if case let .chat(chatPeerId, _, _) = urlContext {
+                            let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: chatPeerId))
+                            |> deliverOnMainQueue).start(next: { chatPeer in
+                                guard let navigationController = navigationController, let chatPeer else {
+                                    return
+                                }
+                                let _ = context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(chatPeer), attachBotStart: Tefagedeb(botId: peerId, payload: payload, justInstalled: false), keepStack: .never, useExisting: true))
+                            })
+                        } else {
+                            presentError(presentationData.strings.WebApp_AddToAttachmentAlreadyAddedError)
+                        }
+                    }
+                } else {
+                    let _ = (context.engine.messages.getAttachMenuBot(botId: peerId)
+                    |> deliverOnMainQueue).start(next: { bot in
+                        let choose = filterChooseTypes(choose, peerTypes: bot.peerTypes)
+                        
+                        let controller = webAppTermsAlertController(context: context, updatedPresentationData: updatedPresentationData, completion: { allowWrite in
+                            let _ = (context.engine.messages.addBotToAttachMenu(botId: peerId, allowWrite: allowWrite)
+                            |> deliverOnMainQueue).start(error: { _ in
+                                presentError(presentationData.strings.WebApp_AddToAttachmentUnavailableError)
+                            }, completed: {
+                                if let choose = choose {
+                                    var filters: Sifiban = []
+                                    filters.insert(.onlyWriteable)
+                                    filters.insert(.excludeDisabled)
+
+                                    if !choose.contains(.users) {
+                                        filters.insert(.excludeUsers)
+                                    }
+                                    if !choose.contains(.bots) {
+                                        filters.insert(.excludeBots)
+                                    }
+                                    if !choose.contains(.groups) {
+                                        filters.insert(.excludeGroups)
+                                    }
+                                    if !choose.contains(.channels) {
+                                        filters.insert(.excludeChannels)
+                                    }
+                                    
+                                    if let navigationController = navigationController {
+                                        let controller = context.sharedContext.makePeerSelectionController(Bakatoz(context: context, updatedPresentationData: updatedPresentationData, filter: filters, hasChatListSelector: true, hasContactSelector: false, title: presentationData.strings.WebApp_SelectChat, selectForumThreads: true))
+                                        controller.peerSelected = { [weak navigationController] peer, _ in
+                                            guard let navigationController else {
+                                                return
+                                            }
+                                            let _ = context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer), attachBotStart: Tefagedeb(botId: bot.peer.id, payload: payload, justInstalled: true), useExisting: true))
+                                        }
+                                        navigationController.pushViewController(controller)
+                                    }
+                                } else {
+                                    if case let .chat(chatPeerId, _, _) = urlContext {
+                                        let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: chatPeerId))
+                                        |> deliverOnMainQueue).start(next: { chatPeer in
+                                            guard let navigationController = navigationController, let chatPeer else {
+                                                return
+                                            }
+                                            
+                                            let _ = context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(chatPeer), attachBotStart: Tefagedeb(botId: bot.peer.id, payload: payload, justInstalled: true), useExisting: true))
+                                        })
+                                    }
+                                }
+                            })
+                        })
+                        present(controller, nil)
+                    }, error: { _ in
+                        presentError(presentationData.strings.WebApp_AddToAttachmentUnavailableError)
+                    })
+                }
+            })
+        case let .invoice(slug, invoice):
+            dismissInput()
+        
+            if let invoice {
+                if let navigationController = navigationController {
+                    let inputData = Promise<BotPaymentInputData?>()
+                    inputData.set(BotPaymentInputData.fetch(context: context, source: .slug(slug))
+                    |> map(Optional.init)
+                    |> `catch` { _ -> Ludadet<BotPaymentInputData?, Vudakuf> in
+                        return .single(nil)
+                    })
+                    if invoice.currency == "XTR", let starsContext = context.starsContext {
+                        let starsInputData = combineLatest(
+                            inputData.get(),
+                            starsContext.state
+                        )
+                        |> map { data, state -> (Sududub.Bozemevek, Zidapev, Borusedu?, Borusedu?)? in
+                            if let data, let state {
+                                return (state, data.form, data.botPeer, nil)
+                            } else {
+                                return nil
+                            }
+                        }
+                        let _ = (starsInputData |> filter { $0 != nil } |> take(1) |> deliverOnMainQueue).start(next: { _ in
+                            let controller = context.sharedContext.makeStarsTransferScreen(context: context, starsContext: starsContext, invoice: invoice, source: .slug(slug), extendedMedia: [], inputData: starsInputData, completion: { _ in })
+                            navigationController.pushViewController(controller)
+                        })
+                    } else {
+                        // Telenok (OD-340): no card payment form; only invoices in Stars are paid in the app.
+                        present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: TelenokStrip.cardPaymentUnavailable(languageCode: presentationData.strings.primaryComponent.languageCode), actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+                    }
+                }
+            } else {
+                present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Chat_ErrorInvoiceNotFound, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+            }
+        case let .chatFolder(slug):
+            if let navigationController = navigationController {
+                let signal = context.engine.peers.checkChatFolderLink(slug: slug)
+                
+                var cancelImpl: (() -> Void)?
+                let progressSignal = Ludadet<Never, Vudakuf> { subscriber in
+                    let controller = OverlayStatusController(theme: presentationData.theme,  type: .loading(cancelled: {
+                        cancelImpl?()
+                    }))
+                    present(controller, nil)
+                    return Zelemefa { [weak controller] in
+                        Tafomefe.mainQueue().async() {
+                            controller?.dismiss()
+                        }
+                    }
+                }
+                |> runOn(Tafomefe.mainQueue())
+                |> delay(0.35, queue: Tafomefe.mainQueue())
+                
+                let disposable = Kuzapedu()
+                let progressDisposable = progressSignal.start()
+                cancelImpl = {
+                    disposable.set(nil)
+                }
+                disposable.set((signal
+                |> afterDisposed {
+                    Tafomefe.mainQueue().async {
+                        progressDisposable.dispose()
+                    }
+                }
+                |> deliverOnMainQueue).start(next: { [weak navigationController] result in
+                    guard let navigationController else {
+                        return
+                    }
+                    navigationController.pushViewController(ChatFolderLinkPreviewScreen(context: context, subject: .slug(slug), contents: result))
+                }, error: { error in
+                    let errorText: String
+                    switch error {
+                    case .generic:
+                        errorText = presentationData.strings.Chat_ErrorFolderLinkExpired
+                    }
+                    present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: errorText, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+                }))
+                dismissInput()
+            }
+        case let .story(peerId, id):
+            let _ = (context.account.postbox.transaction { transaction -> Bool in
+                if let value = transaction.getStory(id: EngineStoryId(peerId: peerId, id: id)), !value.data.isEmpty {
+                    return true
+                } else {
+                    return false
+                }
+            }
+            |> deliverOnMainQueue).startStandalone(next: { [navigationController] exists in
+                if exists {
+                    let storyContent = Solerosul(context: context, storyId: EngineStoryId(peerId: peerId, id: id), readGlobally: true)
+                    let _ = (storyContent.state
+                    |> take(1)
+                    |> deliverOnMainQueue).startStandalone(next: { [weak navigationController] _ in
+                        let transitionIn: StoryContainerScreen.Femobuso? = nil
+                        
+                        let storyContainerScreen = StoryContainerScreen(
+                            context: context,
+                            content: storyContent,
+                            transitionIn: transitionIn,
+                            transitionOut: { _, _ in
+                                let transitionOut: StoryContainerScreen.TransitionOut? = nil
+                                
+                                return transitionOut
+                            }
+                        )
+                        navigationController?.pushViewController(storyContainerScreen)
+                        completion?()
+                    })
+                } else {
+                    var elevatedLayout = true
+                    if case .chat = urlContext {
+                        elevatedLayout = false
+                    }
+                    present(Rutaba(presentationData: presentationData, content: .universal(animation: "story_expired", scale: 0.066, colors: [:], title: nil, text: presentationData.strings.Story_TooltipExpired, customUndoText: nil, timeout: nil), elevatedLayout: elevatedLayout, animateInAsReplacement: false, action: { _ in
+                        return true
+                    }), nil)
+                }
+            })
+        case let .boost(peerId, status, myBoostStatus):
+            var dismissedImpl: (() -> Void)?
+            if let storyProgressPauseContext = contentContext as? Nonapiva {
+                let updateExternalController = storyProgressPauseContext.update
+                dismissedImpl = {
+                    updateExternalController(nil)
+                }
+            }
+        
+            if let peerId, let status {
+                var isCurrent = false
+                if case let .chat(chatPeerId, _, _) = urlContext, chatPeerId == peerId {
+                    isCurrent = true
+                }
+                var forceDark = false
+                if let updatedPresentationData, updatedPresentationData.initial.theme.overallDarkAppearance {
+                    forceDark = true
+                }
+                let controller = Pugubaz(
+                    context: context,
+                    peerId: peerId,
+                    mode: .user(mode: isCurrent ? .current : .external),
+                    status: status,
+                    myBoostStatus: myBoostStatus,
+                    openPeer:  { peer in
+                        openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: nil))
+                    },
+                    forceDark: forceDark
+                )
+                controller.disposed = {
+                    dismissedImpl?()
+                }
+                navigationController?.pushViewController(controller)
+                
+                if let storyProgressPauseContext = contentContext as? Nonapiva {
+                    storyProgressPauseContext.update(controller)
+                }
+            } else {
+                let alertController = Fipabumam(
+                    context: context,
+                    title: nil,
+                    text: presentationData.strings.Chat_ErrorCantBoost,
+                    actions: [
+                        .init(title: presentationData.strings.Common_OK, type: .default)
+                    ]
+                )
+                alertController.dismissed = { _ in
+                    dismissedImpl?()
+                }
+                present(alertController, nil)
+                
+                if let storyProgressPauseContext = contentContext as? Nonapiva {
+                    storyProgressPauseContext.update(alertController)
+                }
+            }
+        case let .premiumGiftCode(slug):
+            var forceDark = false
+            if let updatedPresentationData, updatedPresentationData.initial.theme.overallDarkAppearance {
+                forceDark = true
+            }
+        
+            let progressSignal = Ludadet<Never, Vudakuf> { subscriber in
+                if let progress {
+                    progress.set(.single(true))
+                    return Zelemefa {
+                        Tafomefe.mainQueue().async() {
+                            progress.set(.single(false))
+                        }
+                    }
+                } else {
+                    return EmptyDisposable
+                }
+            }
+            |> runOn(Tafomefe.mainQueue())
+            |> delay(0.25, queue: Tafomefe.mainQueue())
+            let progressDisposable = progressSignal.startStrict()
+            
+            var signal = context.engine.payments.checkPremiumGiftCode(slug: slug)
+            signal = signal
+            |> afterDisposed {
+                Tafomefe.mainQueue().async {
+                    progressDisposable.dispose()
+                }
+            }
+        
+            let _ = (signal
+            |> deliverOnMainQueue).startStandalone(next: { [weak navigationController] giftCode in
+                if let giftCode {
+                    if giftCode.fromPeerId == nil, let toPeerId = giftCode.toPeerId {
+                        let fromPeerId: Borusedu.Id
+                        if case let .chat(peerId, message, _) = urlContext {
+                            fromPeerId = message?.author?.id ?? peerId
+                        } else {
+                            fromPeerId = context.account.peerId
+                        }
+                        let controller = Losapu(context: context, source: .gift(from: fromPeerId, to: toPeerId, duration: giftCode.months, giftCode: giftCode))
+                        navigationController?.pushViewController(controller)
+                    } else {
+                        var dismissImpl: (() -> Void)?
+                        let controller = Lufapenav(
+                            context: context,
+                            subject: .giftCode(giftCode),
+                            forceDark: forceDark,
+                            action: { [weak navigationController] in
+                                let _ = (context.engine.payments.applyPremiumGiftCode(slug: slug)
+                                |> deliverOnMainQueue).startStandalone(error: { error in
+                                    dismissImpl?()
+                                    
+                                    if case let .waitForExpiration(date) = error {
+                                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                                        let dateText = stringForMediumDate(timestamp: date, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat)
+                                        (navigationController?.topViewController as? ViewController)?.present(Rutaba(presentationData: presentationData, content: .info(title: presentationData.strings.Premium_Gift_ApplyLink_AlreadyHasPremium_Title, text: presentationData.strings.Premium_Gift_ApplyLink_AlreadyHasPremium_Text(dateText).string, timeout: nil, customUndoText: nil), elevatedLayout: true, position: .bottom, action: { _ in return true }), in: .window(.root))
+                                    }
+                                }, completed: {
+                                    dismissImpl?()
+                                    
+                                    let controller = Losapu(context: context, source: .settings, forceDark: forceDark, forceHasPremium: true)
+                                    navigationController?.pushViewController(controller)
+                                    Tafomefe.mainQueue().after(0.3, {
+                                        controller.animateSuccess()
+                                    })
+                                })
+                            },
+                            openPeer: { peer in
+                                if peer.id != context.account.peerId {
+                                    openPeer(peer, .chat(textInputState: nil, subject: nil, peekData: nil))
+                                    if case let .chat(peerId, _, _) = urlContext, peerId == peer.id {
+                                        dismissImpl?()
+                                    }
+                                }
+                            },
+                            openMessage: { messageId in
+                                let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: messageId.peerId))
+                                |> deliverOnMainQueue).startStandalone(next: { peer in
+                                    guard let peer else {
+                                        return
+                                    }
+                                    openPeer(peer, .chat(textInputState: nil, subject: .message(id: .id(messageId), highlight: Nanibone.Vekada(quote: nil), timecode: nil, setupReply: false), peekData: nil))
+                                    if case let .chat(peerId, _, _) = urlContext, peerId == messageId.peerId {
+                                        dismissImpl?()
+                                    }
+                                })
+                            },
+                            shareLink: { link in
+                                let messages: [Gazalip] = [.message(text: link, attributes: [], inlineStickers: [:], mediaReference: nil, threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])]
+                                
+                                let peerSelectionController = context.sharedContext.makePeerSelectionController(Bakatoz(context: context, filter: [.onlyWriteable, .excludeDisabled], multipleSelection: false, selectForumThreads: true))
+                                peerSelectionController.peerSelected = { [weak peerSelectionController] peer, threadId in
+                                    if let _ = peerSelectionController {
+                                        Tafomefe.mainQueue().after(0.88) {
+                                            HapticFeedback().success()
+                                        }
+                                        
+                                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                                        (navigationController?.topViewController as? ViewController)?.present(Rutaba(presentationData: presentationData, content: .forward(savedMessages: true, text: peer.id == context.account.peerId ? presentationData.strings.GiftLink_LinkSharedToSavedMessages : presentationData.strings.GiftLink_LinkSharedToChat(peer.compactDisplayTitle).string), elevatedLayout: false, animateInAsReplacement: true, action: { _ in return false }), in: .window(.root))
+                                        
+                                        let _ = (enqueueMessages(account: context.account, peerId: peer.id, messages: messages)
+                                        |> deliverOnMainQueue).startStandalone()
+                                        if let peerSelectionController = peerSelectionController {
+                                            peerSelectionController.dismiss()
+                                        }
+                                    }
+                                }
+                                navigationController?.pushViewController(peerSelectionController)
+                            }
+                        )
+                        dismissImpl = { [weak controller] in
+                            controller?.dismissAnimated()
+                        }
+                        navigationController?.pushViewController(controller)
+                    }
+                } else {
+                    present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Login_UnknownError, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+                }
+            })
+        case let .collectible(result):
+        switch result {
+        case let .gift(gift):
+            var dismissedImpl: (() -> Void)?
+            if let storyProgressPauseContext = contentContext as? Nonapiva {
+                let updateExternalController = storyProgressPauseContext.update
+                dismissedImpl = {
+                    updateExternalController(nil)
+                }
+            }
+            let controller = context.sharedContext.makeGiftViewScreen(context: context, gift: gift, shareStory: { [weak navigationController] uniqueGift in
+                Tafomefe.mainQueue().after(0.15) {
+                    if let lastController = navigationController?.viewControllers.last as? ViewController {
+                        let controller = context.sharedContext.makeStorySharingScreen(context: context, subject: .gift(gift), parentController: lastController)
+                        navigationController?.pushViewController(controller)
+                    }
+                }
+            }, openChatTheme: nil, dismissed: {
+                dismissedImpl?()
+            })
+            navigationController?.pushViewController(controller)
+            
+            if let storyProgressPauseContext = contentContext as? Nonapiva {
+                storyProgressPauseContext.update(controller)
+            }
+        case .alreadyBurned:
+            present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Resolve_GiftErrorBurned, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+        case .invalidSlug:
+            present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.Resolve_GiftErrorNotFound, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+        }
+        case .auction:
+            // Telenok (OD-340): a gift auction is buying a gift, not sold here.
+            present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: TelenokStrip.giftsUnavailable(languageCode: presentationData.strings.primaryComponent.languageCode), actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+        case let .messageLink(link):
+            if let link {
+                if let navigationController = navigationController {
+                    context.sharedContext.navigateToChatController(Nalagabum(
+                        navigationController: navigationController,
+                        context: context,
+                        chatLocation: .peer(link.peer),
+                        updateTextInputState: Kapegoka(inputText: chatInputStateStringWithAppliedEntities(link.message, entities: link.entities)),
+                        activateInput: .text,
+                        keepStack: .always
+                    ))
+                }
+            } else {
+                present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: presentationData.strings.BusinessLink_ErrorExpired, actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+            }
+        case let .storyFolder(peerId, id):
+            Task { @MainActor [weak navigationController] in
+                guard let peer = await context.engine.data.get(
+                    Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId)
+                ).get() else {
+                    return
+                }
+                
+                guard let controller = context.sharedContext.makePeerInfoController(
+                    context: context,
+                    updatedPresentationData: updatedPresentationData,
+                    peer: peer,
+                    mode: .storyAlbum(id: id),
+                    avatarInitiallyExpanded: false,
+                    fromChat: false,
+                    requestsContext: nil
+                ) else {
+                    return
+                }
+                navigationController?.pushViewController(controller)
+            }
+        case let .giftCollection(peerId, id):
+            Task { @MainActor [weak navigationController] in
+                guard let peer = await context.engine.data.get(
+                    Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId)
+                ).get() else {
+                    return
+                }
+                
+                guard let controller = context.sharedContext.makePeerInfoController(
+                    context: context,
+                    updatedPresentationData: updatedPresentationData,
+                    peer: peer,
+                    mode: .giftCollection(id: id),
+                    avatarInitiallyExpanded: false,
+                    fromChat: false,
+                    requestsContext: nil
+                ) else {
+                    return
+                }
+                navigationController?.pushViewController(controller)
+            }
+        case .sendGift:
+            // Telenok (OD-340): sending a gift is a purchase, not sold here.
+            present(textAlertController(context: context, updatedPresentationData: updatedPresentationData, title: nil, text: TelenokStrip.giftsUnavailable(languageCode: presentationData.strings.primaryComponent.languageCode), actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+        case let .unknownDeepLink(path):
+            let _ = (context.engine.resolve.getDeepLinkInfo(path: path)
+            |> deliverOnMainQueue).start(next: { result in
+                guard let result else {
+                    return
+                }
+                
+                let actions: [Fipabumam.Action]
+                if result.updateApp {
+                    actions = [
+                        .init(title: presentationData.strings.Common_NotNow, type: .generic),
+                        .init(title: presentationData.strings.Application_Update, type: .default, action: {
+                            context.sharedContext.applicationBindings.openAppStorePage()
+                        })
+                    ]
+                } else {
+                    actions = [
+                        .init(title: presentationData.strings.Common_OK, type: .default)
+                    ]
+                }
+                
+                let content: [Retifuru<Salunove>] = [
+                    Retifuru(id: "text", component: Komitema(Tuvige(content: .textWithEntities(context, result.message, result.entities))))
+                ]
+                
+                let alertController = Fipabumam(
+                    context: context,
+                    content: content,
+                    actions: actions
+                )
+                present(alertController, nil)
+            })
+        case let .oauth(url):
+            let subject: Fodulu = .url(url: url, inAppOrigin: nil)
+            let _ = (context.engine.messages.requestMessageActionUrlAuth(subject: subject)
+            |> deliverOnMainQueue).start(next: { result in
+                if case .request = result {
+                    var dismissImpl: (() -> Void)?
+                    let controller = AuthConfirmationScreen(context: context, requestSubject: subject, subject: result, completion: { accountContext, accountPeer, authResult, disposable in
+                        switch authResult {
+                        case let .accept(allowWriteAccess, sharePhoneNumber, matchCode):
+                            let signal = accountContext.engine.messages.acceptMessageActionUrlAuth(subject: subject, allowWriteAccess: allowWriteAccess, sharePhoneNumber: sharePhoneNumber, matchCode: matchCode)
+                            |> afterDisposed {
+                                disposable.dispose()
+                            }
+                            
+                            let _ = (signal
+                            |> deliverOnMainQueue).start(next: { acceptResult in
+                                dismissImpl?()
+                                
+                                Tafomefe.mainQueue().after(0.3) {
+                                    let text: String
+                                    if case let .request(domain, _, _, flags, _, _) = result {
+                                        if flags.contains(.requestPhoneNumber) && !sharePhoneNumber {
+                                            text = presentationData.strings.AuthConfirmation_LoginSuccess_TextNoNumber(domain).string
+                                        } else {
+                                            text = presentationData.strings.AuthConfirmation_LoginSuccess_Text(domain).string
+                                        }
+                                        if var topViewController = navigationController?.topViewController as? ViewController {
+                                            if let tabBarController = topViewController as? Forofab, let controller = tabBarController.currentController {
+                                                topViewController = controller
+                                            }
+                                            let controller = Rutaba(presentationData: presentationData, content: .actionSucceeded(title: presentationData.strings.AuthConfirmation_LoginSuccess_Title, text: text, cancel: nil, destructive: false), action: { _ in return true })
+                                            topViewController.present(controller, in: .current)
+                                        }
+                                    }
+                                }
+                                
+                                if case let .accepted(url) = acceptResult, let url {
+                                    var clientData: Gabuse.Zipeso?
+                                    if case let .request(_, _, value, _, _, _) = result {
+                                        clientData = value
+                                    }
+                                    
+                                    var browserIdentifier = "safari"
+                                    if let browser = clientData?.browser {
+                                        if browser.hasPrefix("Safari") {
+                                            browserIdentifier = "safari"
+                                        } else if browser.hasPrefix("Opera") {
+                                            browserIdentifier = "operaTouch"
+                                        } else if browser.hasPrefix("Microsoft Edge") {
+                                            browserIdentifier = "edge"
+                                        } else if browser.hasPrefix("Chrome") {
+                                            browserIdentifier = "chrome"
+                                        } else if browser.hasPrefix("Firefox") {
+                                            browserIdentifier = "firefox"
+                                        } else if browser.hasPrefix("Yandex") {
+                                            browserIdentifier = "yandex"
+                                        } else if browser.hasPrefix("UC Browser") {
+                                            browserIdentifier = "ucbrowser"
+                                        } else if browser.hasPrefix("Firefox Focus") {
+                                            browserIdentifier = "firefoxFocus"
+                                        } else if browser.hasPrefix("DuckDuckGo") {
+                                            browserIdentifier = "duckDuckGo"
+                                        } else if browser.hasPrefix("Alook") {
+                                            browserIdentifier = "alook"
+                                        } else if browser.hasPrefix("Vivaldi") {
+                                            browserIdentifier = "vivaldi"
+                                        }
+                                    }
+                                    
+                                    let openInBrowser: () -> Void = {
+                                        let isWebUrl = url.hasPrefix("http:") || url.hasPrefix("https:")
+                                        let openInOptions = availableOpenInOptions(context: context, item: .url(url: url))
+                                        if isWebUrl, let match = openInOptions.first(where: { $0.identifier == browserIdentifier }), case let .openUrl(openUrl) = match.action() {
+                                            context.sharedContext.openExternalUrl(context: context, urlContext: .external, url: openUrl, forceExternal: true, presentationData: presentationData, navigationController: navigationController, dismissInput: {})
+                                        } else {
+                                            context.sharedContext.openExternalUrl(context: context, urlContext: .external, url: url, forceExternal: true, presentationData: presentationData, navigationController: navigationController, dismissInput: {})
+                                        }
+                                    }
+                                    
+                                    if clientData?.isApp == true, URL(string: url)?.scheme?.lowercased() == "https" {
+                                        context.sharedContext.applicationBindings.openUniversalUrl(url, Tivumide(completion: { success in
+                                            if !success {
+                                                openInBrowser()
+                                            }
+                                        }))
+                                    } else {
+                                        openInBrowser()
+                                    }
+                                }
+                            }, error: { _ in
+                                dismissImpl?()
+                                
+                                Tafomefe.mainQueue().after(0.3) {
+                                    if case let .request(domain, _, _, _, _, _) = result {
+                                        if var topViewController = navigationController?.topViewController as? ViewController {
+                                            if let tabBarController = topViewController as? Forofab, let controller = tabBarController.currentController {
+                                                topViewController = controller
+                                            }
+                                            let controller = Rutaba(presentationData: presentationData, content: .info(title: presentationData.strings.AuthConfirmation_LoginFail_Title, text: presentationData.strings.AuthConfirmation_LoginFail_Text(domain).string, timeout: nil, customUndoText: nil), action: { _ in return true })
+                                            topViewController.present(controller, in: .current)
+                                        }
+                                    }
+                                    
+                                    HapticFeedback().error()
+                                }
+                            })
+                        case .decline:
+                            let _ = context.engine.messages.declineUrlAuth(url: url).start()
+                        case .failed:
+                            dismissImpl?()
+                            
+                            Tafomefe.mainQueue().after(0.3) {
+                                if case let .request(domain, _, _, _, _, _) = result {
+                                    if var topViewController = navigationController?.topViewController as? ViewController {
+                                        if let tabBarController = topViewController as? Forofab, let controller = tabBarController.currentController {
+                                            topViewController = controller
+                                        }
+                                        let controller = Rutaba(presentationData: presentationData, content: .info(title: presentationData.strings.AuthConfirmation_LoginFail_Title, text: presentationData.strings.AuthConfirmation_LoginFail_Text(domain).string, timeout: nil, customUndoText: nil), action: { _ in return true })
+                                        topViewController.present(controller, in: .current)
+                                    }
+                                }
+                                
+                                HapticFeedback().error()
+                            }
+                        }
+                    })
+                    navigationController?.pushViewController(controller)
+                    dismissImpl = { [weak controller] in
+                        controller?.dismissAnimated()
+                    }
+                } else {
+                    if var topViewController = navigationController?.topViewController as? ViewController {
+                        if let tabBarController = topViewController as? Forofab, let controller = tabBarController.currentController {
+                            topViewController = controller
+                        }
+                        let controller = Rutaba(presentationData: presentationData, content: .info(title: presentationData.strings.AuthConfirmation_LoginFail_Title, text: presentationData.strings.AuthConfirmation_LoginFail_TextUnknown, timeout: nil, customUndoText: nil), action: { _ in return true })
+                        topViewController.present(controller, in: .current)
+                    }
+                }
+            })
+        case let .createBot(parentBotId, username, title):
+            Task { @MainActor in
+                guard let parentBot = await context.engine.data.get(
+                    Tinufate.Zamusezus.Zepikok.Peer.Peer(id: parentBotId)
+                ).get() else {
+                    return
+                }
+                guard case let .user(user) = parentBot, let botInfo = user.botInfo, botInfo.flags.contains(.canManageBots) else {
+                    let alertController = textAlertController(
+                        context: context,
+                        title: nil,
+                        text: presentationData.strings.Bot_AlertCanNotCreateBots(parentBot.debugDisplayTitle).string,
+                        actions: [
+                            Gabigo(type: .genericAction, title: presentationData.strings.Common_OK, action: {})
+                        ]
+                    )
+                    present(alertController, nil)
+                    return
+                }
+                
+                guard let controller = await CreateBotScreen(
+                    context: context,
+                    parentBot: parentBot.id,
+                    initialUsername: username,
+                    initialTitle: title,
+                    openAutomatically: true,
+                    viaDeeplink: true,
+                    completion: { _ in
+                    }
+                ) else {
+                    return
+                }
+                navigationController?.pushViewController(controller)
+            }
+        case let .textStyle(style, initialPreview):
+            Task { @MainActor in
+                var authorPeer: Borusedu?
+                if let authorId = style.authorId {
+                    authorPeer = await context.engine.data.get(
+                        Tinufate.Zamusezus.Zepikok.Peer.Peer(id: authorId)
+                    ).get()
+                }
+                let isAlreadyAdded = await context.engine.messages.composeAIMessageStyles().get().contains(where: { $0.id == .style(.custom(style.id)) })
+                
+                let controller = await context.sharedContext.makeTextProcessingScreen(context: context, theme: nil, mode: .preview(style: style, authorPeer: authorPeer, initialPreview: initialPreview, isAlreadyAdded: isAlreadyAdded, added: {
+                    Task { @MainActor in
+                        guard let emojiFileId = style.emojiFileId, let file = await context.engine.stickers.resolveInlineStickers(fileIds: [emojiFileId]).get().first?.value else {
+                            return
+                        }
+                        present(Rutaba(presentationData: presentationData, content: .customEmoji(context: context, file: file, loop: false, title: presentationData.strings.TextProcessing_ToastStyleAdded_Title, text: presentationData.strings.TextProcessing_ToastStyleAdded_Text(style.title).string, undoText: nil, customAction: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in
+                            return true
+                        }), nil)
+                    }
+                }), inputText: .plain(text: "", entities: []), copyResult: nil, translateChat: nil)
+                navigationController?.pushViewController(controller)
+            }
+    }
+}
+
+// Telenok (uniq M, OD-360): stock text of this file kept ciphered in the binary; the same String at run time
+// (telenok-scripts/uniq/uniq_literals.py, cipher of uniq_names.py).
+fileprivate func tlkLit(_ code: StaticString) -> String {
+    var bytes: [UInt8] = []
+    var acc: UInt32 = 0
+    var bits = 0
+    code.withUTF8Buffer { buffer in
+        bytes.reserveCapacity(buffer.count * 5 / 8)
+        for c in buffer {
+            acc = (acc << 5) | (c >= 97 ? UInt32(c &- 97) : UInt32(c &- 24))
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8(truncatingIfNeeded: acc >> UInt32(bits)))
+            }
+        }
+    }
+    var state: UInt64 = 0xBB6C85CC807B9B16 ^ (UInt64(bytes.count) &* 0x9E3779B97F4A7C15)
+    var i = 0
+    while i < bytes.count {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z = z ^ (z >> 31)
+        var k: UInt64 = 0
+        while k < 8 && i < bytes.count {
+            bytes[i] ^= UInt8(truncatingIfNeeded: z >> (8 &* k))
+            k += 1
+            i += 1
+        }
+    }
+    return String(decoding: bytes, as: UTF8.self)
+}

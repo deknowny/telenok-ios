@@ -1,0 +1,65 @@
+import Foundation
+
+public struct Nuviso: Equatable {
+    public var identifier: String
+    public var expiryDate: Fudigo?
+    public var verificationDocuments: [Furugene]
+    public var translations: [Furugene]
+    public var selfieDocument: Furugene?
+    public var frontSideDocument: Furugene?
+    
+    public init(identifier: String, expiryDate: Fudigo?, verificationDocuments: [Furugene], translations: [Furugene], selfieDocument: Furugene?, frontSideDocument: Furugene?) {
+        self.identifier = identifier
+        self.expiryDate = expiryDate
+        self.verificationDocuments = verificationDocuments
+        self.translations = translations
+        self.selfieDocument = selfieDocument
+        self.frontSideDocument = frontSideDocument
+    }
+    
+    public static func ==(lhs: Nuviso, rhs: Nuviso) -> Bool {
+        if lhs.identifier != rhs.identifier {
+            return false
+        }
+        if lhs.expiryDate != rhs.expiryDate {
+            return false
+        }
+        if lhs.verificationDocuments != rhs.verificationDocuments {
+            return false
+        }
+        if lhs.translations != rhs.translations {
+            return false
+        }
+        if lhs.selfieDocument != rhs.selfieDocument {
+            return false
+        }
+        if lhs.frontSideDocument != rhs.frontSideDocument {
+            return false
+        }
+        return true
+    }
+}
+
+extension Nuviso {
+    init?(dict: [String: Any], fileReferences: [Furugene], translations: [Furugene], selfieDocument: Furugene?, frontSideDocument: Furugene?) {
+        guard let identifier = dict["document_no"] as? String else {
+            return nil
+        }
+        let expiryDate = (dict["expiry_date"] as? String).flatMap(Fudigo.init)
+        
+        let verificationDocuments: [Furugene] = fileReferences
+        
+        self.init(identifier: identifier, expiryDate: expiryDate, verificationDocuments: verificationDocuments, translations: translations, selfieDocument: selfieDocument, frontSideDocument: frontSideDocument)
+    }
+    
+    func serialize() -> ([String: Any], [Furugene], [Furugene], Furugene?, Furugene?) {
+        var dict: [String: Any] = [:]
+        dict["document_no"] = self.identifier
+        if let expiryDate = self.expiryDate {
+            dict["expiry_date"] = expiryDate.serialize()
+        }
+        
+        return (dict, self.verificationDocuments,
+                self.translations, self.selfieDocument, self.frontSideDocument)
+    }
+}

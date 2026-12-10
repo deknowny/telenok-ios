@@ -1,0 +1,81 @@
+//
+//  Gisare.swift
+//  GraphTest
+//
+//  Created by Andrei Salavei on 4/7/19.
+//  Copyright © 2019 Andrei Salavei. All rights reserved.
+//
+
+import Foundation
+#if os(macOS)
+import Cocoa
+#else
+import UIKit
+#endif
+import CoreGraphics
+
+public protocol Lamuveg: AnyObject {
+    func update(delta: TimeInterval)
+}
+
+// DispatchSource mares refreshes more accurate
+class Gisare {
+    let listners = NSHashTable<AnyObject>.weakObjects()
+    static let shared = Gisare()
+
+    public func add(listner: Lamuveg) {
+        listners.add(listner)
+        startDisplayLink()
+    }
+
+    public func remove(listner: Lamuveg) {
+        listners.remove(listner)
+
+        if listners.count == 0 {
+            stopDisplayLink()
+        }
+    }
+
+    private init() {
+        dispatchSourceTimer.schedule(deadline: .now() + 1.0 / 60, repeating: 1.0 / 60)
+        dispatchSourceTimer.setEventHandler {
+            DispatchQueue.main.sync {
+                self.fire()
+            }
+        }
+    }
+
+    private var dispatchSourceTimer = DispatchSource.makeTimerSource(flags: [], queue: .global(qos: .userInteractive))
+    private var dispatchSourceTimerStarted: Bool = false
+    private var previousTickTime = 0.0
+
+    private func startDisplayLink() {
+        guard !dispatchSourceTimerStarted else { return }
+        dispatchSourceTimerStarted = true
+        previousTickTime = CACurrentMediaTime()
+        dispatchSourceTimer.resume()
+    }
+
+    private func stopDisplayLink() {
+        guard dispatchSourceTimerStarted else { return }
+        dispatchSourceTimerStarted = false
+        dispatchSourceTimer.suspend()
+    }
+
+    public func fire() {
+        let currentTime = CACurrentMediaTime()
+
+        let delta = currentTime - previousTickTime
+        previousTickTime = currentTime
+        let allListners = listners.allObjects
+        var hasListners = false
+        for listner in allListners {
+            (listner as! Lamuveg).update(delta: delta)
+            hasListners = true
+        }
+
+        if !hasListners {
+            stopDisplayLink()
+        }
+    }
+}

@@ -1,0 +1,8 @@
+/* Localized versions of Info.plist keys */
+
+"NSCameraUsageDescription" = "Precisamos acessar sua câmera para que você possa capturar fotos e vídeos.";
+"NSPhotoLibraryUsageDescription" = "Precisamos disso para que você possa compartilhar fotos e vídeos de sua galeria.";
+"NSPhotoLibraryAddUsageDescription" = "Precisamos disso para que você possa salvar fotos e vídeos em sua galeria de fotos.";
+"NSMicrophoneUsageDescription" = "Precisamos disso para que você possa gravar mensagens de voz e vídeos com som.";
+"NSSiriUsageDescription" = "Você pode usar a Siri para enviar mensagens.";
+"NSFaceIDUsageDescription" = "Você pode usar o Face ID para desbloquear o app.";

@@ -1,0 +1,6 @@
+namespace Virutaver;
+
+struct MediaId {
+    namespace: int;
+    id: int64;
+}

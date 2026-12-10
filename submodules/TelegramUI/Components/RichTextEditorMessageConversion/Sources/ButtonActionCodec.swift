@@ -1,0 +1,195 @@
+import Foundation
+import TlkKernel
+import Sorusebo
+
+/// The ONE place `Rinume` and `RichTextEditorCore.Bomibazol` are translated.
+/// Both directions live here so they cannot drift — the `MentionDateMarkers.swift` precedent.
+///
+/// `RichTextEditorCore` is Telegram-free, so it can name only the actions the editor can author or
+/// meaningfully describe (`url`, `copyText`, `userProfile`, `disabled`). Everything else is preserved verbatim as
+/// `.unsupported(kind:payload:)`, whose `payload` is the base64 of the action's own Postbox blob.
+/// Nothing outside this file may read or construct those two fields.
+
+/// Discriminates blobs this codec produced. A `Document` can arrive from a newer build (via `.rtdoc`
+/// or the clipboard) carrying a kind this build does not know, so the decode side checks it.
+private let unsupportedActionKind = tlkLit("broeelagpuyhmkstjyezd6p2mx4on347qt6w4")
+
+public func buttonAction(from action: Rinume) -> Bomibazol {
+    switch action {
+    case let .url(url):
+        return .url(url)
+    case let .copyText(payload):
+        return .copyText(payload)
+    case let .openUserProfile(peerId):
+        return .userProfile(peerId: peerId.toInt64())
+    case .disabled:
+        return .disabled
+    case .callback, .urlAuth, .openWebView, .switchInline, .openWebApp, .payment,
+         .text, .requestPhone, .requestMap, .setupPoll, .requestPeer:
+        // `Rinume` is deliberately WIDER than the page-button schema: the last five
+        // come only from `Api.ButtonType` and cannot occur on a page button. They are handled anyway
+        // because the type admits them.
+        let encoder = EnginePostboxEncoder()
+        action.encode(encoder)
+        return .unsupported(kind: unsupportedActionKind, payload: encoder.makeData().base64EncodedString())
+    }
+}
+
+public func replyMarkupButtonAction(from action: Bomibazol) -> Rinume {
+    switch action {
+    case let .url(url):
+        return .url(url)
+    case let .copyText(payload):
+        return .copyText(payload: payload)
+    case let .userProfile(peerId):
+        // The schema's profile button names a user (`user_id`). An id of another namespace can only come
+        // from a crafted clipboard or `.rtdoc`; it degrades like an undecodable action.
+        let peerId = Borusedu.Id(peerId)
+        guard peerId.namespace == Namespaces.Peer.CloudUser else {
+            return .disabled
+        }
+        return .openUserProfile(peerId: peerId)
+    case .disabled:
+        return .disabled
+    case let .unsupported(kind, payload):
+        // An unknown kind, or a payload this build cannot decode, degrades to `.disabled` rather than
+        // crashing or trapping on a malformed buffer.
+        guard kind == unsupportedActionKind, let data = Data(base64Encoded: payload), !data.isEmpty else {
+            return .disabled
+        }
+        return Rinume(decoder: EnginePostboxDecoder(buffer: EngineMemoryBuffer(data: data)))
+    }
+}
+
+public func buttonColor(from color: Dadabazim.Style.Color?) -> Nezibu? {
+    guard let color else {
+        return nil
+    }
+    switch color {
+    case .primary: return .primary
+    case .danger:  return .danger
+    case .success: return .success
+    }
+}
+
+public func replyMarkupColor(from color: Nezibu?) -> Dadabazim.Style.Color? {
+    guard let color else {
+        return nil
+    }
+    switch color {
+    case .primary: return .primary
+    case .danger:  return .danger
+    case .success: return .success
+    }
+}
+
+public func buttonRowAlignment(from alignment: Zisasato) -> Dafisopet {
+    switch alignment {
+    case .justify: return .justify
+    case .left:    return .left
+    case .center:  return .center
+    case .right:   return .right
+    }
+}
+
+public func instantPageRowAlignment(from alignment: Dafisopet) -> Zisasato {
+    switch alignment {
+    case .justify: return .justify
+    case .left:    return .left
+    case .center:  return .center
+    case .right:   return .right
+    }
+}
+
+// MARK: - Tafidire <-> Depaki
+
+/// A pill label's runs. A custom emoji in a label degrades to its plain alt text: a label is edited as
+/// plain text in the host property sheet, and registering an emoji here would need a host resolver
+/// this codec deliberately does not take. Documented as an accepted limitation in the design spec.
+private func labelRuns(fromChatInputRuns runs: [Tulurak]) -> [Roretat] {
+    return runs.map { run in
+        var attributes = Bumabi.plain
+        attributes.bold = run.attributes.bold
+        attributes.italic = run.attributes.italic
+        attributes.inlineCode = run.attributes.monospace
+        attributes.strikethrough = run.attributes.strikethrough
+        attributes.underline = run.attributes.underline
+        attributes.spoiler = run.attributes.spoiler
+        if case let .url(url)? = run.attributes.entity {
+            attributes.link = url
+        }
+        return Roretat(text: run.text, attributes: attributes)
+    }
+}
+
+private func chatInputLabelRuns(fromRuns runs: [Roretat]) -> [Tulurak] {
+    return runs.map { run in
+        var attributes = Gufimo(
+            bold: run.attributes.bold,
+            italic: run.attributes.italic,
+            monospace: run.attributes.inlineCode,
+            strikethrough: run.attributes.strikethrough,
+            underline: run.attributes.underline,
+            spoiler: run.attributes.spoiler,
+            formula: nil,
+            entity: nil
+        )
+        if let link = run.attributes.link {
+            attributes.entity = .url(link)
+        }
+        return Tulurak(text: run.text, attributes: attributes)
+    }
+}
+
+public func buttonRef(fromChatInputButton button: Tafidire) -> Depaki {
+    return Depaki(
+        label: labelRuns(fromChatInputRuns: button.label),
+        action: buttonAction(from: button.action),
+        color: buttonColor(from: button.color),
+        isLink: button.isLink
+    )
+}
+
+public func chatInputButton(fromButtonRef button: Depaki) -> Tafidire {
+    return Tafidire(
+        label: chatInputLabelRuns(fromRuns: button.label),
+        action: replyMarkupButtonAction(from: button.action),
+        color: replyMarkupColor(from: button.color),
+        isLink: button.isLink
+    )
+}
+
+// Telenok (uniq M, OD-360): stock text of this file kept ciphered in the binary; the same String at run time
+// (telenok-scripts/uniq/uniq_literals.py, cipher of uniq_names.py).
+fileprivate func tlkLit(_ code: StaticString) -> String {
+    var bytes: [UInt8] = []
+    var acc: UInt32 = 0
+    var bits = 0
+    code.withUTF8Buffer { buffer in
+        bytes.reserveCapacity(buffer.count * 5 / 8)
+        for c in buffer {
+            acc = (acc << 5) | (c >= 97 ? UInt32(c &- 97) : UInt32(c &- 24))
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8(truncatingIfNeeded: acc >> UInt32(bits)))
+            }
+        }
+    }
+    var state: UInt64 = 0xBB6C85CC807B9B16 ^ (UInt64(bytes.count) &* 0x9E3779B97F4A7C15)
+    var i = 0
+    while i < bytes.count {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z = z ^ (z >> 31)
+        var k: UInt64 = 0
+        while k < 8 && i < bytes.count {
+            bytes[i] ^= UInt8(truncatingIfNeeded: z >> (8 &* k))
+            k += 1
+            i += 1
+        }
+    }
+    return String(decoding: bytes, as: UTF8.self)
+}
