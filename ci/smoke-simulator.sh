@@ -28,6 +28,16 @@ xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 bundle=$(jq -er .bundle_id "$control/configuration.json")
-pid=$(xcrun simctl launch "$device" "$bundle" --ui-test | awk '{print $NF}')
+launch=$(xcrun simctl launch "$device" "$bundle" --ui-test)
+printf '%s\n' "$launch"
+pid=${launch##* }
+[[ "$pid" =~ ^[0-9]+$ ]]
 sleep 5
-xcrun simctl spawn "$device" launchctl list | awk -v pid="$pid" '$1 == pid {found=1} END {exit !found}'
+# Simulator apps are host processes. launchctl's default domain need not
+# include applications launched by SpringBoard.
+if ! ps -p "$pid" -o pid=,state=,comm= | awk '$2 !~ /^Z/ && $1 > 0 {print; found=1} END {exit !found}'; then
+  xcrun simctl spawn "$device" log show --last 2m --style compact \
+    --predicate 'process == "Telenok"' | tail -60 || true
+  echo "Telenok exited during the simulator smoke test" >&2
+  exit 1
+fi

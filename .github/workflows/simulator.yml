@@ -42,5 +42,6 @@ jobs:
           git submodule update --init --depth 1
           bash ../ci/build-simulator.sh ../ci
       - name: Verify and launch simulator app
+        timeout-minutes: 20
         working-directory: snapshot
         run: bash ../ci/smoke-simulator.sh ../ci

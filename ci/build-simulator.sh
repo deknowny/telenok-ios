@@ -22,3 +22,6 @@ df -h .
   --configuration=debug_sim_arm64 --buildNumber=100000
 df -h .
 test -s bazel-bin/Telegram/Telegram.ipa
+
+bazel_version=$(jq -er '.bazel | split(":")[0]' versions.json)
+"build-input/bazel-$bazel_version-darwin-arm64" shutdown
