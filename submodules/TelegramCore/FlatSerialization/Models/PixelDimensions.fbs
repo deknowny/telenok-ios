@@ -1,0 +1,6 @@
+namespace Virutaver;
+
+struct PixelDimensions {
+    width: int;
+    height: int;
+}

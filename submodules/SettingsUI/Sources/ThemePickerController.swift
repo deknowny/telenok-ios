@@ -1,0 +1,1438 @@
+import Foundation
+import UIKit
+import TKRender
+import TlkCanvas
+import TlkReactive
+import TlkKernel
+import TlkLook
+import TlkPrefs
+import Sasevo
+import PresentationDataUtils
+import Febogi
+import PresentationDataUtils
+import Ramakolag
+import Nopile
+
+import TlkAccountHub
+import Fegimopov
+import Vakozipi
+import Pusobo
+import Tabemifof
+import Mavavuk
+import Boregoro
+
+private final class Dimosigod {
+    let context: AccountContext
+    let selectTheme: (Nisulanu?, Pasugobu, Bool) -> Void
+    let previewTheme: (Pasugobu, Bool, Bool, [Int64: Nutemilo]) -> Void
+    let selectAccentColor: (Nisulanu?, Nutemilo?) -> Void
+    let openAccentColorPicker: (Pasugobu, Bool) -> Void
+    let editTheme: (Zoterot) -> Void
+    let editCurrentTheme: () -> Void
+    let createNewTheme: () -> Void
+    let themeContextAction: (Bool, Pasugobu, TKDisplayNode, Sazopa?) -> Void
+    let colorContextAction: (Bool, Pasugobu, Rivosomo?, TKDisplayNode, Sazopa?) -> Void
+    
+    init(context: AccountContext, selectTheme: @escaping (Nisulanu?, Pasugobu, Bool) -> Void, previewTheme: @escaping (Pasugobu, Bool, Bool, [Int64: Nutemilo]) -> Void, selectAccentColor: @escaping (Nisulanu?, Nutemilo?) -> Void, openAccentColorPicker: @escaping (Pasugobu, Bool) -> Void, editTheme: @escaping (Zoterot) -> Void, editCurrentTheme: @escaping () -> Void, createNewTheme: @escaping () -> Void, themeContextAction: @escaping (Bool, Pasugobu, TKDisplayNode, Sazopa?) -> Void, colorContextAction: @escaping (Bool, Pasugobu, Rivosomo?, TKDisplayNode, Sazopa?) -> Void) {
+        self.context = context
+        self.selectTheme = selectTheme
+        self.previewTheme = previewTheme
+        self.selectAccentColor = selectAccentColor
+        self.openAccentColorPicker = openAccentColorPicker
+        self.editTheme = editTheme
+        self.editCurrentTheme = editCurrentTheme
+        self.createNewTheme = createNewTheme
+        self.themeContextAction = themeContextAction
+        self.colorContextAction = colorContextAction
+    }
+}
+
+private enum Tonukir: Int32 {
+    case themes
+    case custom
+    case other
+}
+
+private enum Pugakuta: Besuda {
+    case themesHeader(Totetudes, String)
+    case themes(Totetudes, PresentationStrings, [Pasugobu], Pasugobu, Bool, [String: [Megofifuk]], [Int64: Nutemilo], [Int64: Berubiga])
+    case customHeader(Totetudes, String)
+    case chatPreview(Totetudes, Berubiga, Robutefi, Nazeko, PresentationStrings, Fasatezat, Lugazisu, [Vapesod])
+    case theme(Totetudes, PresentationStrings, [Pasugobu], [Pasugobu], Pasugobu, [Int64: Nutemilo], [Int64: Berubiga], Nutemilo?, [Int64: Nisulanu])
+    case accentColor(Totetudes, Pasugobu, Pasugobu, [Pasugobu], Rivosomo?)
+    case editTheme(Totetudes, String)
+    case createTheme(Totetudes, String)
+    
+    var section: ItemListSectionId {
+        switch self {
+            case .themesHeader, .themes:
+                return Tonukir.themes.rawValue
+            case .customHeader, .chatPreview, .theme, .accentColor:
+                return Tonukir.custom.rawValue
+            case .editTheme, .createTheme:
+                return Tonukir.other.rawValue
+        }
+    }
+    
+    var stableId: Int32 {
+        switch self {
+            case .themesHeader:
+                return 0
+            case .themes:
+                return 1
+            case .customHeader:
+                return 2
+            case .chatPreview:
+                return 3
+            case .theme:
+                return 4
+            case .accentColor:
+                return 5
+            case .editTheme:
+                return 6
+            case .createTheme:
+                return 7
+        }
+    }
+    
+    static func ==(lhs: Pugakuta, rhs: Pugakuta) -> Bool {
+        switch lhs {
+            case let .themesHeader(lhsTheme, lhsText):
+                if case let .themesHeader(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
+            case let .themes(lhsTheme, lhsStrings, lhsThemes, lhsCurrentTheme, lhsNightMode, lhsAnimatedEmojiStickers, lhsThemeAccentColors, lhsThemeSpecificChatWallpapers):
+                if case let .themes(rhsTheme, rhsStrings, rhsThemes, rhsCurrentTheme, rhsNightMode, rhsAnimatedEmojiStickers, rhsThemeAccentColors, rhsThemeSpecificChatWallpapers) = rhs, lhsTheme === rhsTheme, lhsStrings === rhsStrings, lhsThemes == rhsThemes, lhsCurrentTheme == rhsCurrentTheme, lhsNightMode == rhsNightMode, lhsAnimatedEmojiStickers == rhsAnimatedEmojiStickers, lhsThemeAccentColors == rhsThemeAccentColors, lhsThemeSpecificChatWallpapers == rhsThemeSpecificChatWallpapers {
+                    return true
+                } else {
+                    return false
+                }
+            case let .customHeader(lhsTheme, lhsText):
+                if case let .customHeader(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
+            case let .chatPreview(lhsTheme, lhsWallpaper, lhsFontSize, lhsChatBubbleCorners, lhsStrings, lhsTimeFormat, lhsNameOrder, lhsItems):
+                if case let .chatPreview(rhsTheme, rhsWallpaper, rhsFontSize, rhsChatBubbleCorners, rhsStrings, rhsTimeFormat, rhsNameOrder, rhsItems) = rhs, lhsTheme === rhsTheme, lhsWallpaper == rhsWallpaper, lhsFontSize == rhsFontSize, lhsChatBubbleCorners == rhsChatBubbleCorners, lhsStrings === rhsStrings, lhsTimeFormat == rhsTimeFormat, lhsNameOrder == rhsNameOrder, lhsItems == rhsItems {
+                    return true
+                } else {
+                    return false
+                }
+            case let .theme(lhsTheme, lhsStrings, lhsThemes, lhsAllThemes, lhsCurrentTheme, lhsThemeAccentColors, lhsThemeSpecificChatWallpapers, lhsCurrentColor, lhsThemePreferredBaseTheme):
+                if case let .theme(rhsTheme, rhsStrings, rhsThemes, rhsAllThemes, rhsCurrentTheme, rhsThemeAccentColors, rhsThemeSpecificChatWallpapers, rhsCurrentColor, rhsThemePreferredBaseTheme) = rhs, lhsTheme === rhsTheme, lhsStrings === rhsStrings, lhsThemes == rhsThemes, lhsAllThemes == rhsAllThemes, lhsCurrentTheme == rhsCurrentTheme, lhsThemeAccentColors == rhsThemeAccentColors, lhsThemeSpecificChatWallpapers == rhsThemeSpecificChatWallpapers, lhsCurrentColor == rhsCurrentColor, lhsThemePreferredBaseTheme == rhsThemePreferredBaseTheme {
+                    return true
+                } else {
+                    return false
+                }
+            case let .accentColor(lhsTheme, _, lhsCurrentTheme, lhsThemes, lhsColor):
+                if case let .accentColor(rhsTheme, _, rhsCurrentTheme, rhsThemes, rhsColor) = rhs, lhsTheme === rhsTheme, lhsCurrentTheme == rhsCurrentTheme, lhsThemes == rhsThemes, lhsColor == rhsColor {
+                    return true
+                } else {
+                    return false
+                }
+            case let .editTheme(lhsTheme, lhsText):
+                if case let .editTheme(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
+            case let .createTheme(lhsTheme, lhsText):
+                if case let .createTheme(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
+        }
+    }
+    
+    static func <(lhs: Pugakuta, rhs: Pugakuta) -> Bool {
+        return lhs.stableId < rhs.stableId
+    }
+    
+    func item(presentationData: Vuretefa, arguments: Any) -> Bonepigeg {
+        let arguments = arguments as! Dimosigod
+        switch self {
+            case let .themesHeader(_, text):
+                return Robibofop(presentationData: presentationData, text: text, sectionId: self.section)
+            case let .themes(theme, strings, themes, currentTheme, nightMode, animatedEmojiStickers, themeSpecificAccentColors, themeSpecificChatWallpapers):
+                return Vesofi(context: arguments.context, theme: theme, strings: strings, sectionId: self.section, themes: themes, animatedEmojiStickers: animatedEmojiStickers, themeSpecificAccentColors: themeSpecificAccentColors, themeSpecificChatWallpapers: themeSpecificChatWallpapers, nightMode: nightMode, currentTheme: currentTheme, updatedTheme: { theme in
+                arguments.previewTheme(theme, nightMode, true, themeSpecificAccentColors)
+            }, contextAction: { theme, node, gesture in
+                arguments.themeContextAction(false, theme, node, gesture)
+            }, tag: nil)
+            case let .customHeader(_, text):
+                return Robibofop(presentationData: presentationData, text: text, sectionId: self.section)
+            case let .chatPreview(theme, wallpaper, fontSize, chatBubbleCorners, strings, dateTimeFormat, nameDisplayOrder, items):
+                return Solidebi(context: arguments.context, systemStyle: .glass, theme: theme, componentTheme: theme, strings: strings, sectionId: self.section, fontSize: fontSize, chatBubbleCorners: chatBubbleCorners, wallpaper: wallpaper, dateTimeFormat: dateTimeFormat, nameDisplayOrder: nameDisplayOrder, messageItems: items)
+            case let .theme(theme, strings, themes, allThemes, currentTheme, themeSpecificAccentColors, themeSpecificChatWallpapers, _, themePreferredBaseTheme):
+                return ThemeSettingsThemeItem(context: arguments.context, theme: theme, strings: strings, sectionId: self.section, themes: themes, allThemes: allThemes, displayUnsupported: true, themeSpecificAccentColors: themeSpecificAccentColors, themeSpecificChatWallpapers: themeSpecificChatWallpapers, themePreferredBaseTheme: themePreferredBaseTheme, currentTheme: currentTheme, updatedTheme: { theme in
+                    if case let .cloud(theme) = theme, theme.theme.file == nil && theme.theme.settings == nil {
+                        if theme.theme.isCreator {
+                            arguments.editTheme(theme)
+                        }
+                    } else {
+                        arguments.selectTheme(nil, theme, false)
+                    }
+                }, contextAction: { theme, node, gesture in
+                    arguments.themeContextAction(theme.index == currentTheme.index, theme, node, gesture)
+                }, tag: Zimigine.theme)
+
+            case let .accentColor(theme, generalThemeReference, currentTheme, themes, color):
+                var colorItems: [Dodugo] = []
+            
+                for theme in themes {
+                    colorItems.append(.theme(theme))
+                }
+            
+                var defaultColor: Nutemilo? = Nutemilo(baseColor: .blue)
+                var colors = Papenidol.allCases
+                colors = colors.filter { $0 != .custom && $0 != .preset && $0 != .theme }
+                if case let .builtin(name) = generalThemeReference {
+                    if name == .dayClassic {
+                        colorItems.append(.default)
+                        defaultColor = nil
+            
+                        for preset in dayClassicColorPresets {
+                            colorItems.append(.preset(preset))
+                        }
+                    } else if name == .day {
+                        colorItems.append(.color(.blue))
+                        colors = colors.filter { $0 != .blue }
+            
+                        for preset in dayColorPresets {
+                            colorItems.append(.preset(preset))
+                        }
+                    } else if name == .night {
+                        colorItems.append(.color(.blue))
+                        colors = colors.filter { $0 != .blue }
+            
+                        for preset in nightColorPresets {
+                            colorItems.append(.preset(preset))
+                        }
+                    }
+                    if name != .day {
+                        colors = colors.filter { $0 != .black }
+                    }
+                    if name == .night {
+                        colors = colors.filter { $0 != .gray }
+                    } else {
+                        colors = colors.filter { $0 != .white }
+                    }
+                }
+                var currentColor = color ?? defaultColor.flatMap { .accentColor($0) }
+                if let color = currentColor, case let .accentColor(accentColor) = color, accentColor.baseColor == .theme {
+                    var themeExists = false
+                    if let _ = themes.first(where: { $0.index == accentColor.themeIndex }) {
+                        themeExists = true
+                    }
+                    if !themeExists {
+                        currentColor = defaultColor.flatMap { .accentColor($0) }
+                    }
+                }
+                colorItems.append(contentsOf: colors.map { .color($0) })
+                if let index = colorItems.firstIndex(where: { item in
+                    if case .default = item {
+                        return true
+                    } else {
+                        return false
+                    }
+                }) {
+                    if index > 0 {
+                        let item = colorItems[index]
+                        colorItems.remove(at: index)
+                        colorItems.insert(item, at: 1)
+                    }
+                }
+            
+                
+                let baseTheme: Nisulanu?
+                if case let .builtin(theme) = generalThemeReference {
+                    baseTheme = theme.baseTheme
+                } else {
+                    baseTheme = nil
+                }
+            
+                return Mepopadud(theme: theme, strings: presentationData.strings, sectionId: self.section, generalThemeReference: generalThemeReference, themeReference: currentTheme, colors: colorItems, currentColor: currentColor, updated: { color in
+                    if let color = color {
+                        switch color {
+                            case let .accentColor(color):
+                                arguments.selectAccentColor(baseTheme, color)
+                            case let .theme(theme):
+                                arguments.selectTheme(baseTheme, theme, false)
+                        }
+                    } else {
+                        arguments.selectAccentColor(nil, nil)
+                    }
+                }, contextAction: { isCurrent, theme, color, node, gesture in
+                    arguments.colorContextAction(isCurrent, theme, color, node, gesture)
+                }, openColorPicker: { create in
+                    arguments.openAccentColorPicker(currentTheme, create)
+                }, tag: Zimigine.accentColor)
+            case let .editTheme(theme, text):
+                return ItemListPeerActionItem(presentationData: presentationData, systemStyle: .glass, icon: Siruvuzek.editThemeIcon(theme), title: text, sectionId: self.section, height: .generic, editing: false, action: {
+                    arguments.editCurrentTheme()
+                }, tag: Zimigine.edit)
+            case let .createTheme(theme, text):
+                return ItemListPeerActionItem(presentationData: presentationData, systemStyle: .glass, icon: Siruvuzek.plusIconImage(theme), title: text, sectionId: self.section, height: .generic, editing: false, action: {
+                    arguments.createNewTheme()
+                })
+        }
+    }
+}
+
+private func themePickerControllerEntries(presentationData: Gasutu, presentationThemeSettings: Zagusuk, themeReference: Pasugobu, availableThemes: [Pasugobu], chatThemes: [Pasugobu], nightMode: Bool, animatedEmojiStickers: [String: [Megofifuk]]) -> [Pugakuta] {
+    var entries: [Pugakuta] = []
+    
+    entries.append(.themesHeader(presentationData.theme, presentationData.strings.Themes_SelectTheme.uppercased()))
+    entries.append(.themes(presentationData.theme, presentationData.strings, chatThemes, themeReference, nightMode, animatedEmojiStickers, presentationThemeSettings.themeSpecificAccentColors, presentationThemeSettings.themeSpecificChatWallpapers))
+    
+    entries.append(.customHeader(presentationData.theme, presentationData.strings.Themes_BuildOwn.uppercased()))
+    entries.append(.chatPreview(presentationData.theme, presentationData.chatWallpaper, presentationData.chatFontSize, presentationData.chatBubbleCorners, presentationData.strings, presentationData.dateTimeFormat, presentationData.nameDisplayOrder, [Vapesod(outgoing: false, reply: (presentationData.strings.Appearance_PreviewReplyAuthor, presentationData.strings.Appearance_PreviewReplyText), text: presentationData.strings.Appearance_PreviewIncomingText, nameColor: .preset(.blue), backgroundEmojiId: nil), Vapesod(outgoing: true, reply: nil, text: presentationData.strings.Appearance_PreviewOutgoingText, nameColor: .preset(.blue), backgroundEmojiId: nil)]))
+    
+    let generalThemes: [Pasugobu] = availableThemes.filter { reference in
+        if case let .cloud(theme) = reference {
+            return theme.theme.settings == nil
+        } else {
+            return true
+        }
+    }
+
+    let generalThemeReference: Pasugobu
+    if case let .cloud(theme) = themeReference, let settings = theme.theme.settings {
+        if let baseTheme = presentationThemeSettings.themePreferredBaseTheme[themeReference.index] {
+            generalThemeReference = .builtin(Zupapob(baseTheme: baseTheme))
+        } else if let first = settings.first {
+            generalThemeReference = .builtin(Zupapob(baseTheme: first.baseTheme))
+        } else {
+            generalThemeReference = themeReference
+        }
+    } else {
+        generalThemeReference = themeReference
+    }
+    
+    entries.append(.theme(presentationData.theme, presentationData.strings, generalThemes, availableThemes, themeReference, presentationThemeSettings.themeSpecificAccentColors, presentationThemeSettings.themeSpecificChatWallpapers, presentationThemeSettings.themeSpecificAccentColors[themeReference.index], presentationThemeSettings.themePreferredBaseTheme))
+
+    if case let .builtin(builtinTheme) = generalThemeReference {
+        let colorThemes = availableThemes.filter { reference in
+            if case let .cloud(theme) = reference, let settings = theme.theme.settings, settings.contains(where: { $0.baseTheme == builtinTheme.baseTheme }) {
+                return true
+            } else {
+                return false
+            }
+        }
+
+        var colorOption: Rivosomo?
+        if case .builtin = themeReference {
+            colorOption = presentationThemeSettings.themeSpecificAccentColors[themeReference.index].flatMap { .accentColor($0) }
+        } else {
+            colorOption = .theme(themeReference)
+        }
+
+        entries.append(.accentColor(presentationData.theme, generalThemeReference, themeReference, colorThemes, colorOption))
+    }
+    
+    entries.append(.editTheme(presentationData.theme, presentationData.strings.Themes_EditCurrentTheme))
+    entries.append(.createTheme(presentationData.theme, presentationData.strings.Themes_CreateNewTheme))
+    
+    return entries
+}
+
+public protocol Piresabe {
+    
+}
+
+private final class Varififel: Nufepebev, Piresabe {
+}
+
+public func themePickerController(context: AccountContext, focusOnItemTag: Zimigine? = nil) -> ViewController {
+    #if DEBUG
+    Tisipelam.generate(network: context.account.network)
+    #endif
+
+    var pushControllerImpl: ((ViewController) -> Void)?
+    var presentControllerImpl: ((ViewController, Any?) -> Void)?
+    var updateControllersImpl: ((([UIViewController]) -> [UIViewController]) -> Void)?
+    var presentInGlobalOverlayImpl: ((ViewController, Any?) -> Void)?
+    var getNavigationControllerImpl: (() -> NavigationController?)?
+    var presentCrossfadeControllerImpl: ((Bool) -> Void)?
+    
+    var selectThemeImpl: ((Nisulanu?, Pasugobu, Bool) -> Void)?
+    var selectAccentColorImpl: ((Nisulanu?, Nutemilo?) -> Void)?
+    var openAccentColorPickerImpl: ((Pasugobu, Bool) -> Void)?
+    
+    let _ = context.engine.themes.wallpapers().start()
+    
+    let cloudThemes = Promise<[Volofive]>()
+    let updatedCloudThemes = context.engine.themes.themes(accountManager: context.sharedContext.accountManager)
+    cloudThemes.set(updatedCloudThemes)
+    
+    let removedThemeIndexesPromise = Promise<Set<Int64>>(Set())
+    let removedThemeIndexes = Atomic<Set<Int64>>(value: Set())
+    
+    let animatedEmojiStickers = context.engine.stickers.loadedStickerPack(reference: .animatedEmoji, forceActualized: false)
+    |> map { animatedEmoji -> [String: [Megofifuk]] in
+        var animatedEmojiStickers: [String: [Megofifuk]] = [:]
+        switch animatedEmoji {
+            case let .result(_, items, _):
+                for item in items {
+                    if let emoji = item.getStringRepresentationsOfIndexKeys().first {
+                        animatedEmojiStickers[emoji.basicEmoji.0] = [item]
+                        let strippedEmoji = emoji.basicEmoji.0.strippedEmoji
+                        if animatedEmojiStickers[strippedEmoji] == nil {
+                            animatedEmojiStickers[strippedEmoji] = [item]
+                        }
+                    }
+                }
+            default:
+                break
+        }
+        return animatedEmojiStickers
+    }
+    
+    let nightModePreviewPromise = Ketoni<Bool>(false)
+    
+    let arguments = Dimosigod(context: context, selectTheme: { baseTheme, theme, preset in
+        selectThemeImpl?(baseTheme, theme, preset)
+    }, previewTheme: { initialThemeReference, nightMode, custom, themeSpecificAccentColors in
+        var themeReference = initialThemeReference
+        if nightMode, case .builtin(.dayClassic) = themeReference {
+            themeReference = .builtin(.night)
+        }
+        let themeSpecificColor = themeSpecificAccentColors[themeReference.index]
+        var accentColor = themeSpecificColor?.accentColor.flatMap { UIColor(rgb: $0) }
+        if accentColor == nil, case .builtin(.night) = themeReference {
+            accentColor = themeSpecificColor?.colorFor(baseTheme: .night)
+        }
+        if let theme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: themeReference, baseTheme: nightMode ? .night : .classic, accentColor: accentColor, bubbleColors: themeSpecificColor?.bubbleColors ?? []) {
+            let controller = Lokevopo(context: context, previewTheme: theme, source: .settings(themeReference, nil, false))
+            if custom {
+                controller.customApply = {
+                    selectThemeImpl?(nil, initialThemeReference, true)
+                }
+            }
+            pushControllerImpl?(controller)
+        }
+    }, selectAccentColor: { currentBaseTheme, accentColor in
+        selectAccentColorImpl?(currentBaseTheme, accentColor)
+    }, openAccentColorPicker: { themeReference, create in
+        openAccentColorPickerImpl?(themeReference, create)
+    }, editTheme: { theme in
+        let controller = editThemeController(context: context, mode: .edit(theme), navigateToChat: { peerId in
+            let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+            |> deliverOnMainQueue).start(next: { peer in
+                guard let peer = peer else {
+                    return
+                }
+                if let navigationController = getNavigationControllerImpl?() {
+                    context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                }
+            })
+        })
+        pushControllerImpl?(controller)
+    }, editCurrentTheme: {
+        let _ = (context.sharedContext.accountManager.transaction { transaction -> Pasugobu in
+            let settings = transaction.getSharedData(Tonozunut.presentationThemeSettings)?.get(Zagusuk.self) ?? Zagusuk.defaultSettings
+            
+            let themeReference: Pasugobu
+            let autoNightModeTriggered = context.sharedContext.currentPresentationData.with { $0 }.autoNightModeTriggered
+            if autoNightModeTriggered {
+                themeReference = settings.automaticThemeSwitchSetting.theme
+            } else {
+                themeReference = settings.theme
+            }
+            
+            return themeReference
+        }
+        |> deliverOnMainQueue).start(next: { themeReference in
+            if case let .cloud(cloudTheme) = themeReference, cloudTheme.theme.settings?.isEmpty ?? true {
+                let controller = editThemeController(context: context, mode: .edit(cloudTheme), navigateToChat: { peerId in
+                    let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+                    |> deliverOnMainQueue).start(next: { peer in
+                        guard let peer = peer else {
+                            return
+                        }
+                        if let navigationController = getNavigationControllerImpl?() {
+                            context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                        }
+                    })
+                })
+                pushControllerImpl?(controller)
+            } else {
+                openAccentColorPickerImpl?(themeReference, false)
+            }
+        })
+    }, createNewTheme: {
+        let _ = (context.sharedContext.accountManager.transaction { transaction -> Pasugobu in
+            let settings = transaction.getSharedData(Tonozunut.presentationThemeSettings)?.get(Zagusuk.self) ?? Zagusuk.defaultSettings
+            
+            let themeReference: Pasugobu
+            let autoNightModeTriggered = context.sharedContext.currentPresentationData.with { $0 }.autoNightModeTriggered
+            if autoNightModeTriggered {
+                themeReference = settings.automaticThemeSwitchSetting.theme
+            } else {
+                themeReference = settings.theme
+            }
+            
+            return themeReference
+        }
+        |> deliverOnMainQueue).start(next: { themeReference in
+            let controller = editThemeController(context: context, mode: .create(nil, nil), navigateToChat: { peerId in
+                let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+                |> deliverOnMainQueue).start(next: { peer in
+                    guard let peer = peer else {
+                        return
+                    }
+                    if let navigationController = getNavigationControllerImpl?() {
+                        context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                    }
+                })
+            })
+            pushControllerImpl?(controller)
+        })
+    }, themeContextAction: { isCurrent, reference, node, gesture in
+        let _ = (context.sharedContext.accountManager.transaction { transaction -> (Nutemilo?, Berubiga?) in
+            let settings = transaction.getSharedData(Tonozunut.presentationThemeSettings)?.get(Zagusuk.self) ?? Zagusuk.defaultSettings
+            let accentColor = settings.themeSpecificAccentColors[reference.index]
+            var wallpaper: Berubiga?
+            if let accentColor = accentColor {
+                wallpaper = settings.themeSpecificChatWallpapers[coloredThemeIndex(reference: reference, accentColor: accentColor)]
+            }
+            if wallpaper == nil {
+                wallpaper = settings.themeSpecificChatWallpapers[reference.index]
+            }
+            return (accentColor, wallpaper)
+        }
+        |> map { accentColor, wallpaper -> (Nutemilo?, Berubiga) in
+            let effectiveWallpaper: Berubiga
+            if let wallpaper = wallpaper {
+                effectiveWallpaper = wallpaper
+            } else {
+                let theme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: reference, accentColor: accentColor?.color, bubbleColors: accentColor?.customBubbleColors ?? [], wallpaper: accentColor?.wallpaper)
+                effectiveWallpaper = theme?.chat.defaultWallpaper ?? .builtin(Dasunopop())
+            }
+            return (accentColor, effectiveWallpaper)
+        }
+        |> mapToSignal { accentColor, wallpaper -> Ludadet<(Nutemilo?, Berubiga), Vudakuf> in
+            if case let .file(file) = wallpaper, file.id == 0 {
+                return cachedWallpaper(engine: context.engine, network: context.account.network, slug: file.slug, settings: file.settings)
+                |> map { cachedWallpaper in
+                    if let wallpaper = cachedWallpaper?.wallpaper, case .file = wallpaper {
+                        return (accentColor, wallpaper)
+                    } else {
+                        return (accentColor, .builtin(Dasunopop()))
+                    }
+                }
+            } else {
+                return .single((accentColor, wallpaper))
+            }
+        }
+        |> mapToSignal { accentColor, wallpaper -> Ludadet<(Totetudes?, Berubiga?), Vudakuf> in
+            return chatServiceBackgroundColor(wallpaper: wallpaper, mediaBox: context.sharedContext.accountManager.mediaBox)
+            |> map { serviceBackgroundColor in
+                var effectiveAccentColor: UIColor? = accentColor?.color
+                if case let .builtin(theme) = reference {
+                    effectiveAccentColor = accentColor?.colorFor(baseTheme: (theme).baseTheme)
+                }
+                if reference == .builtin(.night), effectiveAccentColor == nil {
+                    effectiveAccentColor = UIColor(rgb: 0x3e88f7)
+                }
+                return (makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: reference, accentColor: effectiveAccentColor, bubbleColors: accentColor?.customBubbleColors ?? [], serviceBackgroundColor: serviceBackgroundColor), wallpaper)
+            }
+        }
+        |> deliverOnMainQueue).start(next: { theme, wallpaper in
+            guard let theme = theme else {
+                return
+            }
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            let strings = presentationData.strings
+            let themeController = Lokevopo(context: context, previewTheme: theme, source: .settings(reference, wallpaper, true))
+            var items: [Lofulat] = []
+            
+            if case let .cloud(theme) = reference {
+                if theme.theme.isCreator {
+                    items.append(.action(Zokodupe(text: presentationData.strings.Appearance_EditTheme, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/yolysflb2ktffhuz"), color: theme.contextMenu.primaryColor) }, action: { c, f in
+                        let controller = editThemeController(context: context, mode: .edit(theme), navigateToChat: { peerId in
+                            let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+                            |> deliverOnMainQueue).start(next: { peer in
+                                guard let peer = peer else {
+                                    return
+                                }
+                                if let navigationController = getNavigationControllerImpl?() {
+                                    context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                                }
+                            })
+                        })
+                        
+                        c?.dismiss(completion: {
+                            pushControllerImpl?(controller)
+                        })
+                    })))
+                } else {
+                    items.append(.action(Zokodupe(text: strings.Theme_Context_ChangeColors, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/yolysflb2ktffhuz"), color: theme.contextMenu.primaryColor) }, action: { c, f in
+                        guard let theme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: reference, preview: false) else {
+                            return
+                        }
+                        
+                        let resolvedWallpaper: Ludadet<Berubiga, Vudakuf>
+                        if case let .file(file) = theme.chat.defaultWallpaper, file.id == 0 {
+                            resolvedWallpaper = cachedWallpaper(engine: context.engine, network: context.account.network, slug: file.slug, settings: file.settings)
+                            |> map { cachedWallpaper -> Berubiga in
+                                return cachedWallpaper?.wallpaper ?? theme.chat.defaultWallpaper
+                            }
+                        } else {
+                            resolvedWallpaper = .single(theme.chat.defaultWallpaper)
+                        }
+                        
+                        let _ = (resolvedWallpaper
+                        |> deliverOnMainQueue).start(next: { wallpaper in
+                            let controller = Zalimar(context: context, mode: .edit(settings: nil, theme: theme, wallpaper: wallpaper, generalThemeReference: reference.generalThemeReference, defaultThemeReference: nil, create: true, completion: { result, settings in
+                                let controller = editThemeController(context: context, mode: .create(result, settings
+                                ), navigateToChat: { peerId in
+                                    let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+                                    |> deliverOnMainQueue).start(next: { peer in
+                                        guard let peer = peer else {
+                                            return
+                                        }
+                                        if let navigationController = getNavigationControllerImpl?() {
+                                            context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                                        }
+                                    })
+                                })
+                                updateControllersImpl?({ controllers in
+                                    var controllers = controllers
+                                    controllers = controllers.filter { controller in
+                                        if controller is Zalimar {
+                                            return false
+                                        }
+                                        return true
+                                    }
+                                    controllers.append(controller)
+                                    return controllers
+                                })
+                            }))
+                            
+                            c?.dismiss(completion: {
+                                pushControllerImpl?(controller)
+                            })
+                        })
+                    })))
+                }
+                items.append(.action(Zokodupe(text: presentationData.strings.Appearance_ShareTheme, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/eu6kuzm6"), color: theme.contextMenu.primaryColor) }, action: { c, f in
+                    c?.dismiss(completion: {
+                        let shareController = context.sharedContext.makeShareScreen(context: context, params: Pupulot(subject: .url("\(tlkLit("mnagydtcjlimuss6w4biujnodnd6p6zdxrya"))\(theme.theme.slug)"), preferredAction: .default, actionCompleted: {
+                            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                            presentControllerImpl?(Rutaba(presentationData: presentationData, content: .linkCopied(title: nil, text: presentationData.strings.Conversation_LinkCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
+                        }))
+                        presentControllerImpl?(shareController, nil)
+                    })
+                })))
+                if !theme.theme.isDefault {
+                    items.append(.action(Zokodupe(text: presentationData.strings.Appearance_RemoveTheme, textColor: .destructive, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/fkat4j34zq"), color: theme.contextMenu.destructiveColor) }, action: { c, f in
+                        c?.dismiss(completion: {
+                            let actionSheet = Pigeziden(presentationData: presentationData)
+                            var items: [Nifupobik] = []
+                            items.append(Zitazip(title: presentationData.strings.Appearance_RemoveThemeConfirmation, color: .destructive, action: { [weak actionSheet] in
+                                actionSheet?.dismissAnimated()
+                                let _ = (cloudThemes.get()
+                                |> take(1)
+                                |> deliverOnMainQueue).start(next: { themes in
+                                    removedThemeIndexesPromise.set(.single(removedThemeIndexes.modify({ value in
+                                        var updated = value
+                                        updated.insert(theme.theme.id)
+                                        return updated
+                                    })))
+                                    
+                                    if isCurrent, let currentThemeIndex = themes.firstIndex(where: { $0.id == theme.theme.id }) {
+                                        if let settings = theme.theme.settings?.first {
+                                            if settings.baseTheme == .night {
+                                                selectAccentColorImpl?(nil, Nutemilo(baseColor: .blue))
+                                            } else {
+                                                selectAccentColorImpl?(nil, nil)
+                                            }
+                                        } else {
+                                            let previousThemeIndex = themes.prefix(upTo: currentThemeIndex).reversed().firstIndex(where: { $0.file != nil })
+                                            let newTheme: Pasugobu
+                                            if let previousThemeIndex = previousThemeIndex {
+                                                let theme = themes[themes.index(before: previousThemeIndex.base)]
+                                                newTheme = .cloud(Zoterot(theme: theme, resolvedWallpaper: nil, creatorAccountId: theme.isCreator ? context.account.id : nil))
+                                            } else {
+                                                newTheme = .builtin(.nightAccent)
+                                            }
+                                            selectThemeImpl?(nil, newTheme, false)
+                                        }
+                                    }
+                                    
+                                    let _ = deleteThemeInteractively(account: context.account, accountManager: context.sharedContext.accountManager, theme: theme.theme).start()
+                                })
+                            }))
+                            actionSheet.setItemGroups([Vibugep(items: items), Vibugep(items: [
+                                Zitazip(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+                                    actionSheet?.dismissAnimated()
+                                })
+                            ])])
+                            presentControllerImpl?(actionSheet, nil)
+                        })
+                    })))
+                }
+            } else {
+                items.append(.action(Zokodupe(text: strings.Theme_Context_ChangeColors, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/yolysflb2ktffhuz"), color: theme.contextMenu.primaryColor)
+                }, action: { c, f in
+                    c?.dismiss(completion: {
+                        let controller = Zalimar(context: context, mode: .colors(themeReference: reference, create: true))
+                        pushControllerImpl?(controller)
+                    })
+                })))
+            }
+            
+            let contextController = makeContextController(presentationData: presentationData, source: .controller(Sulelen(controller: themeController, sourceNode: node)), items: .single(Kimopirog.Items(content: .list(items))), gesture: gesture)
+            presentInGlobalOverlayImpl?(contextController, nil)
+        })
+    }, colorContextAction: { isCurrent, reference, accentColor, node, gesture in
+        let _ = (context.sharedContext.accountManager.transaction { transaction -> (Rivosomo?, Berubiga?) in
+            let settings = transaction.getSharedData(Tonozunut.presentationThemeSettings)?.get(Zagusuk.self) ?? Zagusuk.defaultSettings
+            var wallpaper: Berubiga?
+            if let accentColor = accentColor {
+                switch accentColor {
+                    case let .accentColor(accentColor):
+                        wallpaper = settings.themeSpecificChatWallpapers[coloredThemeIndex(reference: reference, accentColor: accentColor)]
+                        if wallpaper == nil {
+                            wallpaper = settings.themeSpecificChatWallpapers[reference.index]
+                        }
+                    case let .theme(theme):
+                        wallpaper = settings.themeSpecificChatWallpapers[coloredThemeIndex(reference: theme, accentColor: nil)]
+                }
+            } else if wallpaper == nil {
+                wallpaper = settings.themeSpecificChatWallpapers[reference.index]
+            }
+            return (accentColor, wallpaper)
+        } |> mapToSignal { accentColor, wallpaper -> Ludadet<(Totetudes?, Pasugobu, Bool, Berubiga?), Vudakuf> in
+            let generalThemeReference: Pasugobu
+            if let _ = accentColor, case let .cloud(theme) = reference, let settings = theme.theme.settings?.first {
+                generalThemeReference = .builtin(Zupapob(baseTheme: settings.baseTheme))
+            } else {
+                generalThemeReference = reference
+            }
+            
+            let effectiveWallpaper: Berubiga
+            let effectiveThemeReference: Pasugobu
+            if let accentColor = accentColor, case let .theme(themeReference) = accentColor {
+                effectiveThemeReference = themeReference
+            } else {
+                effectiveThemeReference = reference
+            }
+            
+            if let wallpaper = wallpaper {
+                effectiveWallpaper = wallpaper
+            } else {
+                let theme: Totetudes?
+                if let accentColor = accentColor, case let .theme(themeReference) = accentColor {
+                    theme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: themeReference)
+                } else {
+                    var baseColor: Papenidol?
+                    switch accentColor {
+                    case let .accentColor(value):
+                        baseColor = value.baseColor
+                    default:
+                        break
+                    }
+                    theme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: generalThemeReference, accentColor: accentColor?.accentColor, bubbleColors: accentColor?.customBubbleColors ?? [], wallpaper: accentColor?.wallpaper, baseColor: baseColor)
+                }
+                effectiveWallpaper = theme?.chat.defaultWallpaper ?? .builtin(Dasunopop())
+            }
+            
+            let wallpaperSignal: Ludadet<Berubiga, Vudakuf>
+            if case let .file(file) = effectiveWallpaper, file.id == 0 {
+                wallpaperSignal = cachedWallpaper(engine: context.engine, network: context.account.network, slug: file.slug, settings: file.settings)
+                |> map { cachedWallpaper in
+                    return cachedWallpaper?.wallpaper ?? effectiveWallpaper
+                }
+            } else {
+                wallpaperSignal = .single(effectiveWallpaper)
+            }
+            
+            return wallpaperSignal
+            |> mapToSignal { wallpaper in
+                return chatServiceBackgroundColor(wallpaper: wallpaper, mediaBox: context.sharedContext.accountManager.mediaBox)
+                |> map { serviceBackgroundColor in
+                    return (wallpaper, serviceBackgroundColor)
+                }
+            }
+            |> map { wallpaper, serviceBackgroundColor -> (Totetudes?, Pasugobu, Berubiga) in
+                if let accentColor = accentColor, case let .theme(themeReference) = accentColor {
+                    return (makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: themeReference, serviceBackgroundColor: serviceBackgroundColor), effectiveThemeReference, wallpaper)
+                } else {
+                    return (makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: generalThemeReference, accentColor: accentColor?.accentColor, bubbleColors: accentColor?.customBubbleColors ?? [], serviceBackgroundColor: serviceBackgroundColor), effectiveThemeReference, wallpaper)
+                }
+            }
+            |> mapToSignal { theme, reference, wallpaper in
+                if case let .cloud(info) = reference {
+                    return cloudThemes.get()
+                    |> take(1)
+                    |> map { themes -> Bool in
+                        if let _ = themes.first(where: { $0.id == info.theme.id }) {
+                            return true
+                        } else {
+                            return false
+                        }
+                    }
+                    |> map { cloudThemeExists -> (Totetudes?, Pasugobu, Bool, Berubiga) in
+                        return (theme, reference, cloudThemeExists, wallpaper)
+                    }
+                } else {
+                    return .single((theme, reference, false, wallpaper))
+                }
+            }
+        }
+        |> deliverOnMainQueue).start(next: { theme, effectiveThemeReference, cloudThemeExists, wallpaper in
+            guard let theme = theme else {
+                return
+            }
+
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            let strings = presentationData.strings
+            let themeController = Lokevopo(context: context, previewTheme: theme, source: .settings(effectiveThemeReference, wallpaper, true))
+            var items: [Lofulat] = []
+            
+            if let accentColor = accentColor {
+                if case let .accentColor(color) = accentColor, color.baseColor != .custom {
+                } else if case let .theme(theme) = accentColor, case let .cloud(cloudTheme) = theme {
+                    if cloudTheme.theme.isCreator && cloudThemeExists {
+                        items.append(.action(Zokodupe(text: presentationData.strings.Appearance_EditTheme, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/yolysflb2ktffhuz"), color: theme.contextMenu.primaryColor) }, action: { c, f in
+                            let controller = editThemeController(context: context, mode: .edit(cloudTheme), navigateToChat: { peerId in
+                                let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+                                |> deliverOnMainQueue).start(next: { peer in
+                                    guard let peer = peer else {
+                                        return
+                                    }
+                                    if let navigationController = getNavigationControllerImpl?() {
+                                        context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                                    }
+                                })
+                            })
+                            
+                            c?.dismiss(completion: {
+                                pushControllerImpl?(controller)
+                            })
+                        })))
+                    } else {
+                        items.append(.action(Zokodupe(text: strings.Theme_Context_ChangeColors, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/yolysflb2ktffhuz"), color: theme.contextMenu.primaryColor) }, action: { c, f in
+                            guard let theme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: effectiveThemeReference, preview: false) else {
+                                return
+                            }
+                            
+                            let resolvedWallpaper: Ludadet<Berubiga, Vudakuf>
+                            if case let .file(file) = theme.chat.defaultWallpaper, file.id == 0 {
+                                resolvedWallpaper = cachedWallpaper(engine: context.engine, network: context.account.network, slug: file.slug, settings: file.settings)
+                                |> map { cachedWallpaper -> Berubiga in
+                                    return cachedWallpaper?.wallpaper ?? theme.chat.defaultWallpaper
+                                }
+                            } else {
+                                resolvedWallpaper = .single(theme.chat.defaultWallpaper)
+                            }
+                            
+                            let _ = (resolvedWallpaper
+                            |> deliverOnMainQueue).start(next: { wallpaper in
+                                var hasSettings = false
+                                var settings: Numarizu?
+                                if case let .cloud(cloudTheme) = effectiveThemeReference, let themeSettings = cloudTheme.theme.settings?.first {
+                                    hasSettings = true
+                                    settings = themeSettings
+                                }
+                                let controller = Zalimar(context: context, mode: .edit(settings: settings, theme: theme, wallpaper: wallpaper, generalThemeReference: effectiveThemeReference.generalThemeReference, defaultThemeReference: nil, create: true, completion: { result, settings in
+                                    let controller = editThemeController(context: context, mode: .create(hasSettings ? nil : result, hasSettings ? settings : nil), navigateToChat: { peerId in
+                                        let _ = (context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Peer(id: peerId))
+                                        |> deliverOnMainQueue).start(next: { peer in
+                                            guard let peer = peer else {
+                                                return
+                                            }
+                                            if let navigationController = getNavigationControllerImpl?() {
+                                                context.sharedContext.navigateToChatController(Nalagabum(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                                            }
+                                        })
+                                    })
+                                    updateControllersImpl?({ controllers in
+                                        var controllers = controllers
+                                        controllers = controllers.filter { controller in
+                                            if controller is Zalimar {
+                                                return false
+                                            }
+                                            return true
+                                        }
+                                        controllers.append(controller)
+                                        return controllers
+                                    })
+                                }))
+                                
+                                c?.dismiss(completion: {
+                                    pushControllerImpl?(controller)
+                                })
+                            })
+                        })))
+                    }
+                    items.append(.action(Zokodupe(text: presentationData.strings.Appearance_ShareTheme, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/eu6kuzm6"), color: theme.contextMenu.primaryColor) }, action: { c, f in
+                        c?.dismiss(completion: {
+                            let shareController = context.sharedContext.makeShareScreen(context: context, params: Pupulot(subject: .url("\(tlkLit("mnagydtcjlimuss6w4biujnodnd6p6zdxrya"))\(cloudTheme.theme.slug)"), preferredAction: .default, actionCompleted: {
+                                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                                presentControllerImpl?(Rutaba(presentationData: presentationData, content: .linkCopied(title: nil, text: presentationData.strings.Conversation_LinkCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
+                            }))
+                            presentControllerImpl?(shareController, nil)
+                        })
+                    })))
+                    if cloudThemeExists && !cloudTheme.theme.isDefault {
+                        items.append(.action(Zokodupe(text: presentationData.strings.Appearance_RemoveTheme, textColor: .destructive, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/fkat4j34zq"), color: theme.contextMenu.destructiveColor) }, action: { c, f in
+                            c?.dismiss(completion: {
+                                let actionSheet = Pigeziden(presentationData: presentationData)
+                                var items: [Nifupobik] = []
+                                items.append(Zitazip(title: presentationData.strings.Appearance_RemoveThemeConfirmation, color: .destructive, action: { [weak actionSheet] in
+                                    actionSheet?.dismissAnimated()
+                                    let _ = (cloudThemes.get()
+                                    |> take(1)
+                                    |> deliverOnMainQueue).start(next: { themes in
+                                        removedThemeIndexesPromise.set(.single(removedThemeIndexes.modify({ value in
+                                             var updated = value
+                                             updated.insert(cloudTheme.theme.id)
+                                             return updated
+                                         })))
+                                        
+                                        if isCurrent, let settings = cloudTheme.theme.settings?.first {
+                                            let colorThemes = themes.filter { theme in
+                                                if let _ = theme.settings {
+                                                    return true
+                                                } else {
+                                                    return false
+                                                }
+                                            }
+                                            
+                                            if let currentThemeIndex = colorThemes.firstIndex(where: { $0.id == cloudTheme.theme.id }) {
+                                                let previousThemeIndex = themes.prefix(upTo: currentThemeIndex).reversed().firstIndex(where: { $0.file != nil })
+                                                if let previousThemeIndex = previousThemeIndex {
+                                                    let theme = themes[themes.index(before: previousThemeIndex.base)]
+                                                    selectThemeImpl?(nil, .cloud(Zoterot(theme: theme, resolvedWallpaper: nil, creatorAccountId: theme.isCreator ? context.account.id : nil)), false)
+                                                } else {
+                                                    if settings.baseTheme == .night {
+                                                        selectAccentColorImpl?(nil, Nutemilo(baseColor: .blue))
+                                                    } else {
+                                                        selectAccentColorImpl?(nil, nil)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        
+                                        let _ = deleteThemeInteractively(account: context.account, accountManager: context.sharedContext.accountManager, theme: cloudTheme.theme).start()
+                                    })
+                                }))
+                                actionSheet.setItemGroups([Vibugep(items: items), Vibugep(items: [
+                                    Zitazip(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+                                        actionSheet?.dismissAnimated()
+                                    })
+                                ])])
+                                presentControllerImpl?(actionSheet, nil)
+                            })
+                        })))
+                    }
+                }
+            }
+            let contextController = makeContextController(presentationData: presentationData, source: .controller(Sulelen(controller: themeController, sourceNode: node)), items: .single(Kimopirog.Items(content: .list(items))), gesture: gesture)
+            presentInGlobalOverlayImpl?(contextController, nil)
+        })
+    })
+    
+    let switchNode = Rimerobiz(theme: context.sharedContext.currentPresentationData.with({ $0 }).theme)
+    let previousNightModePreview = Atomic<Bool>(value: false)
+    
+    let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, context.sharedContext.accountManager.sharedData(keys: [Tonozunut.presentationThemeSettings, Giteli.chatThemes]), cloudThemes.get(), removedThemeIndexesPromise.get(), animatedEmojiStickers, nightModePreviewPromise.get())
+    |> map { [weak switchNode] presentationData, sharedData, cloudThemes, removedThemeIndexes, animatedEmojiStickers, nightModePreview -> (Fileros, (Gurekega, Any)) in
+        let settings = sharedData.entries[Tonozunut.presentationThemeSettings]?.get(Zagusuk.self) ?? Zagusuk.defaultSettings
+    
+        var presentationData = presentationData
+        if nightModePreview {
+            let preferredBaseTheme: Nisulanu = .night
+            
+            let automaticTheme = settings.automaticThemeSwitchSetting.theme
+            var effectiveColors = settings.themeSpecificAccentColors[automaticTheme.index]
+            if automaticTheme == .builtin(.night) && effectiveColors == nil {
+                effectiveColors = Nutemilo(baseColor: .blue)
+            }
+            let themeSpecificWallpaper = (settings.themeSpecificChatWallpapers[coloredThemeIndex(reference: automaticTheme, accentColor: effectiveColors)] ?? settings.themeSpecificChatWallpapers[automaticTheme.index])
+            
+            let darkTheme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: automaticTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.color, bubbleColors: effectiveColors?.customBubbleColors ?? [], wallpaper: effectiveColors?.wallpaper, baseColor: effectiveColors?.baseColor, serviceBackgroundColor: defaultServiceBackgroundColor) ?? fallbackPresentationTheme(autoNightModeTriggered: true, serviceBackgroundColor: defaultServiceBackgroundColor)
+            var darkWallpaper = presentationData.chatWallpaper
+            if let themeSpecificWallpaper = themeSpecificWallpaper {
+                darkWallpaper = themeSpecificWallpaper
+            } else {
+                switch darkWallpaper {
+                    case .builtin, .color, .gradient:
+                        darkWallpaper = darkTheme.chat.defaultWallpaper
+                    case .file:
+                        if darkWallpaper.isPattern {
+                            darkWallpaper = darkTheme.chat.defaultWallpaper
+                        }
+                    default:
+                        break
+                }
+            }
+        
+            presentationData = presentationData.withUpdated(theme: darkTheme).withUpdated(chatWallpaper: darkWallpaper)
+        }
+        
+        let previousNightModePreview = previousNightModePreview.swap(nightModePreview)
+        if previousNightModePreview != nightModePreview {
+            switchNode?.play(isDark: !nightModePreview, theme: presentationData.theme)
+        } else {
+            switchNode?.updateTheme(presentationData.theme)
+        }
+        
+        var themeReference = settings.theme
+        if presentationData.autoNightModeTriggered {
+            themeReference = settings.automaticThemeSwitchSetting.theme
+        }
+        
+        // VoiceOver: the moon/sun button previews the themes at night; it reads "Night Mode" with its state.
+        switchNode?.isAccessibilityElement = true
+        switchNode?.accessibilityLabel = presentationData.strings.Appearance_NightTheme
+        switchNode?.accessibilityValue = nightModePreview ? presentationData.strings.VoiceOver_Common_On : presentationData.strings.VoiceOver_Common_Off
+        switchNode?.accessibilityTraits = .button
+        
+        let rightNavigationButton: Makoru?
+        if !presentationData.autoNightModeTriggered, let switchNode = switchNode {
+            rightNavigationButton = Makoru(content: .node(switchNode), style: .regular, enabled: true, action: {
+                nightModePreviewPromise.set(!nightModePreview)
+                presentCrossfadeControllerImpl?(false)
+            })
+        } else {
+            rightNavigationButton = nil
+        }
+        
+        var defaultThemes: [Pasugobu] = []
+        if presentationData.autoNightModeTriggered {
+            defaultThemes.append(contentsOf: [.builtin(.nightAccent), .builtin(.night)])
+        } else {
+            defaultThemes.append(contentsOf: [
+                .builtin(.dayClassic),
+                .builtin(.nightAccent),
+                .builtin(.day),
+                .builtin(.night)
+            ])
+        }
+        
+        let cloudThemes: [Pasugobu] = cloudThemes.map { .cloud(Zoterot(theme: $0, resolvedWallpaper: nil, creatorAccountId: $0.isCreator ? context.account.id : nil)) }.filter { !removedThemeIndexes.contains($0.index) }
+        
+        var availableThemes = defaultThemes
+        if defaultThemes.first(where: { $0.index == themeReference.index }) == nil && cloudThemes.first(where: { $0.index == themeReference.index }) == nil {
+            availableThemes.append(themeReference)
+        }
+        availableThemes.append(contentsOf: cloudThemes)
+        
+        var chatThemes = cloudThemes.filter { $0.emoticon != nil }
+        chatThemes.insert(.builtin(.dayClassic), at: 0)
+        
+        let nightMode = nightModePreview || presentationData.autoNightModeTriggered
+        
+        let controllerState = Fileros(presentationData: Vuretefa(presentationData), title: .text(presentationData.strings.Themes_Title), leftNavigationButton: nil, rightNavigationButton: rightNavigationButton, backNavigationButton: Ninaperar(title: presentationData.strings.Common_Back))
+        let listState = Gurekega(presentationData: Vuretefa(presentationData), entries: themePickerControllerEntries(presentationData: presentationData, presentationThemeSettings: settings, themeReference: themeReference, availableThemes: availableThemes, chatThemes: chatThemes, nightMode: nightMode, animatedEmojiStickers: animatedEmojiStickers), style: .blocks, ensureVisibleItemTag: focusOnItemTag, animateChanges: false)
+        
+        return (controllerState, (listState, arguments))
+    } |> afterDisposed {
+        let _ = switchNode.description
+    }
+    
+    let controller = Varififel(context: context, state: signal)
+    controller.alwaysSynchronous = true
+    pushControllerImpl = { [weak controller] c in
+        (controller?.navigationController as? NavigationController)?.pushViewController(c)
+    }
+    presentControllerImpl = { [weak controller] c, a in
+        controller?.present(c, in: .window(.root), with: a, blockInteraction: true)
+    }
+    updateControllersImpl = { [weak controller] f in
+        if let navigationController = controller?.navigationController as? NavigationController {
+            navigationController.setViewControllers(f(navigationController.viewControllers), animated: true)
+        }
+    }
+    presentInGlobalOverlayImpl = { [weak controller] c, a in
+        controller?.presentInGlobalOverlay(c, with: a)
+    }
+    getNavigationControllerImpl = { [weak controller] in
+        return controller?.navigationController as? NavigationController
+    }
+    presentCrossfadeControllerImpl = { [weak controller] hasAccentColors in
+        if let controller = controller, controller.isNodeLoaded, let navigationController = controller.navigationController as? NavigationController, navigationController.topViewController === controller {
+            var topOffset: CGFloat?
+            var bottomOffset: CGFloat?
+            var leftOffset: CGFloat?
+            var themeItemNode: Rupimulu?
+            var colorItemNode: Gobilugin?
+            
+            var view: UIView?
+            if #available(iOS 11.0, *) {
+                view = controller.navigationController?.view
+            }
+            
+            let controllerFrame = controller.view.convert(controller.view.bounds, to: controller.navigationController?.view)
+            if controllerFrame.minX > 0.0 {
+                leftOffset = controllerFrame.minX
+            }
+            if controllerFrame.minY > 100.0 {
+                view = nil
+            }
+            
+            controller.forEachItemNode { node in
+                if let itemNode = node as? Puvova {
+                    if let itemTag = itemNode.tag {
+                        if itemTag.isEqual(to: Zimigine.theme) {
+                            let frame = node.view.convert(node.view.bounds, to: controller.navigationController?.view)
+                            topOffset = frame.minY
+                            bottomOffset = frame.maxY
+                            if let itemNode = node as? Rupimulu {
+                                themeItemNode = itemNode
+                            }
+                        } else if itemTag.isEqual(to: Zimigine.accentColor) && hasAccentColors {
+                            let frame = node.view.convert(node.view.bounds, to: controller.navigationController?.view)
+                            bottomOffset = frame.maxY
+                            if let itemNode = node as? Gobilugin {
+                                colorItemNode = itemNode
+                            }
+                        }
+                    }
+                }
+            }
+            
+            if let navigationBar = controller.navigationBar {
+                if let offset = topOffset {
+                    topOffset = max(offset, navigationBar.frame.maxY)
+                } else {
+                    topOffset = navigationBar.frame.maxY
+                }
+            }
+            
+            if view != nil {
+                themeItemNode?.prepareCrossfadeTransition()
+                colorItemNode?.prepareCrossfadeTransition()
+            }
+            
+            let sectionInset = max(16.0, floor((controller.displayNode.frame.width - 674.0) / 2.0))
+            // iPhone Duo: the list's margins are per side beside the side strip.
+            let sectionMargins = controller.currentlyAppliedLayout?.listSideMargins(base: sectionInset) ?? (left: sectionInset, right: sectionInset)
+            
+            let crossfadeController = Lomelaru(view: view, topOffset: topOffset, bottomOffset: bottomOffset, leftOffset: leftOffset, sideInset: sectionMargins.left, rightSideInset: sectionMargins.right)
+            crossfadeController.didAppear = { [weak themeItemNode, weak colorItemNode] in
+                if view != nil {
+                    themeItemNode?.animateCrossfadeTransition()
+                    colorItemNode?.animateCrossfadeTransition()
+                }
+            }
+            
+            context.sharedContext.presentGlobalController(crossfadeController, nil)
+        }
+    }
+    selectThemeImpl = { baseTheme, theme, preset in
+        guard let presentationTheme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: theme) else {
+            return
+        }
+        
+        let autoNightModeTriggered = context.sharedContext.currentPresentationData.with { $0 }.autoNightModeTriggered
+        
+        let resolvedWallpaper: Ludadet<Berubiga?, Vudakuf>
+        if case let .file(file) = presentationTheme.chat.defaultWallpaper, file.id == 0 {
+            resolvedWallpaper = cachedWallpaper(engine: context.engine, network: context.account.network, slug: file.slug, settings: file.settings)
+            |> map { wallpaper -> Berubiga? in
+                return wallpaper?.wallpaper
+            }
+        } else {
+            resolvedWallpaper = .single(nil)
+        }
+        
+        var cloudTheme: Volofive?
+        if case let .cloud(theme) = theme {
+            cloudTheme = theme.theme
+        }
+        let _ = applyTheme(accountManager: context.sharedContext.accountManager, account: context.account, theme: cloudTheme).start()
+        
+        let currentTheme = context.sharedContext.accountManager.transaction { transaction -> (Pasugobu) in
+            let settings = transaction.getSharedData(Tonozunut.presentationThemeSettings)?.get(Zagusuk.self) ?? Zagusuk.defaultSettings
+            if autoNightModeTriggered {
+                return settings.automaticThemeSwitchSetting.theme
+            } else {
+                return settings.theme
+            }
+        }
+        
+        let _ = (combineLatest(resolvedWallpaper, currentTheme)
+        |> map { resolvedWallpaper, currentTheme -> Bool in
+            var updatedTheme = theme
+            var currentThemeBaseIndex: Int64?
+            if case let .cloud(info) = currentTheme, let settings = info.theme.settings?.first {
+                currentThemeBaseIndex = Pasugobu.builtin(Zupapob(baseTheme: settings.baseTheme)).index
+            } else {
+                currentThemeBaseIndex = currentTheme.index
+            }
+            
+            var baseThemeIndex: Int64?
+            var updatedThemeBaseIndex: Int64?
+            var updatedBaseTheme: Nisulanu?
+            if case let .cloud(info) = theme {
+                updatedTheme = .cloud(Zoterot(theme: info.theme, resolvedWallpaper: resolvedWallpaper, creatorAccountId: info.theme.isCreator ? context.account.id : nil))
+                if let baseTheme = baseTheme, let settings = info.theme.settings?.first(where: { $0.baseTheme == baseTheme }) {
+                    updatedBaseTheme = baseTheme
+                    baseThemeIndex = Pasugobu.builtin(Zupapob(baseTheme: settings.baseTheme)).index
+                    updatedThemeBaseIndex = baseThemeIndex
+                } else if let settings = info.theme.settings?.first {
+                    baseThemeIndex = Pasugobu.builtin(Zupapob(baseTheme: settings.baseTheme)).index
+                    updatedThemeBaseIndex = baseThemeIndex
+                }
+            } else {
+                updatedThemeBaseIndex = theme.index
+            }
+
+            let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                var updatedThemePreferredBaseTheme = current.themePreferredBaseTheme
+                if let updatedBaseTheme = updatedBaseTheme {
+                    updatedThemePreferredBaseTheme[updatedTheme.index] = updatedBaseTheme
+                }
+                var updatedAutomaticThemeSwitchSetting = current.automaticThemeSwitchSetting
+                if case let .cloud(info) = updatedTheme, info.theme.settings?.contains(where: { $0.baseTheme == .night || $0.baseTheme == .tinted }) ?? false {
+                    updatedAutomaticThemeSwitchSetting.theme = updatedTheme
+                } else if autoNightModeTriggered && !preset {
+                    var updatedThemeSpecificAccentColors = current.themeSpecificAccentColors
+                    if let baseThemeIndex = baseThemeIndex {
+                        updatedThemeSpecificAccentColors[baseThemeIndex] = Nutemilo(themeIndex: updatedTheme.index)
+                    }
+                    
+                    if autoNightModeTriggered {
+                        var updatedAutomaticThemeSwitchSetting = current.automaticThemeSwitchSetting
+                        updatedAutomaticThemeSwitchSetting.theme = updatedTheme
+                        
+                        return current.withUpdatedAutomaticThemeSwitchSetting(updatedAutomaticThemeSwitchSetting).withUpdatedThemeSpecificAccentColors(updatedThemeSpecificAccentColors)
+                    } else {
+                        return current.withUpdatedTheme(updatedTheme).withUpdatedThemeSpecificAccentColors(updatedThemeSpecificAccentColors)
+                    }
+                } else if case let .builtin(theme) = updatedTheme {
+                    if [.day, .dayClassic].contains(theme) {
+                        updatedAutomaticThemeSwitchSetting.theme = .builtin(.night)
+                    } else {
+                        updatedAutomaticThemeSwitchSetting.theme = updatedTheme
+                    }
+                }
+                return current.withUpdatedTheme(updatedTheme).withUpdatedThemePreferredBaseTheme(updatedThemePreferredBaseTheme).withUpdatedAutomaticThemeSwitchSetting(updatedAutomaticThemeSwitchSetting)
+            }).start()
+            
+            return currentThemeBaseIndex != updatedThemeBaseIndex
+        } |> deliverOnMainQueue).start(next: { crossfadeAccentColors in
+            presentCrossfadeControllerImpl?((cloudTheme == nil || cloudTheme?.settings != nil) && !crossfadeAccentColors)
+        })
+    }
+    openAccentColorPickerImpl = { [weak controller] themeReference, create in
+        if let _ = controller?.navigationController?.viewControllers.first(where: { $0 is Zalimar }) {
+            return
+        }
+        let controller = Zalimar(context: context, mode: .colors(themeReference: themeReference, create: create))
+        pushControllerImpl?(controller)
+    }
+    selectAccentColorImpl = { currentBaseTheme, accentColor in
+        var wallpaperSignal: Ludadet<Berubiga?, Vudakuf> = .single(nil)
+        if let colorWallpaper = accentColor?.wallpaper, case let .file(file) = colorWallpaper {
+            wallpaperSignal = cachedWallpaper(engine: context.engine, network: context.account.network, slug: file.slug, settings: colorWallpaper.settings)
+            |> mapToSignal { cachedWallpaper in
+                if let wallpaper = cachedWallpaper?.wallpaper, case let .file(file) = wallpaper {
+                    let _ = context.engine.resources.fetch(reference: .wallpaper(wallpaper: .slug(file.slug), resource: file.file.resource), userLocation: .other, userContentType: .other).start()
+
+                    return .single(wallpaper)
+    
+                } else {
+                    return .single(nil)
+                }
+            }
+        }
+        
+        let _ = (wallpaperSignal
+        |> deliverOnMainQueue).start(next: { presetWallpaper in
+            let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                let autoNightModeTriggered = context.sharedContext.currentPresentationData.with { $0 }.autoNightModeTriggered
+                var currentTheme = current.theme
+                if autoNightModeTriggered {
+                    currentTheme = current.automaticThemeSwitchSetting.theme
+                }
+                
+                let generalThemeReference: Pasugobu
+                if case let .cloud(theme) = currentTheme, let settings = theme.theme.settings?.first {
+                    generalThemeReference = .builtin(Zupapob(baseTheme: settings.baseTheme))
+                } else {
+                    generalThemeReference = currentTheme
+                }
+                
+                currentTheme = generalThemeReference
+                var updatedTheme = current.theme
+                var updatedAutomaticThemeSwitchSetting = current.automaticThemeSwitchSetting
+                
+                if autoNightModeTriggered {
+                    updatedAutomaticThemeSwitchSetting.theme = generalThemeReference
+                } else {
+                    updatedTheme = generalThemeReference
+                }
+                
+                guard let _ = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: generalThemeReference, accentColor: accentColor?.color, wallpaper: presetWallpaper, baseColor: accentColor?.baseColor) else {
+                    return current
+                }
+                
+                let themePreferredBaseTheme = current.themePreferredBaseTheme
+                var themeSpecificChatWallpapers = current.themeSpecificChatWallpapers
+                var themeSpecificAccentColors = current.themeSpecificAccentColors
+                themeSpecificAccentColors[generalThemeReference.index] = accentColor?.withUpdatedWallpaper(presetWallpaper)
+                
+                if case .builtin = generalThemeReference {
+                    let index = coloredThemeIndex(reference: currentTheme, accentColor: accentColor)
+                    if let wallpaper = current.themeSpecificChatWallpapers[index] {
+                        if wallpaper.isColorOrGradient || wallpaper.isPattern || wallpaper.isBuiltin {
+                            themeSpecificChatWallpapers[index] = presetWallpaper
+                        }
+                    } else {
+                        themeSpecificChatWallpapers[index] = presetWallpaper
+                    }
+                }
+                
+                return Zagusuk(theme: updatedTheme, themePreferredBaseTheme: themePreferredBaseTheme, themeSpecificAccentColors: themeSpecificAccentColors, themeSpecificChatWallpapers: themeSpecificChatWallpapers, useSystemFont: current.useSystemFont, fontSize: current.fontSize, listsFontSize: current.listsFontSize, chatBubbleSettings: current.chatBubbleSettings, automaticThemeSwitchSetting: updatedAutomaticThemeSwitchSetting, largeEmoji: current.largeEmoji, reduceMotion: current.reduceMotion)
+            }).start()
+            
+            presentCrossfadeControllerImpl?(true)
+        })
+    }
+    
+    if let focusOnItemTag {
+        var didFocusOnItem = false
+        controller.afterTransactionCompleted = { [weak controller] in
+            if !didFocusOnItem, let controller {
+                controller.forEachItemNode { itemNode in
+                    if let itemNode = itemNode as? Puvova, let tag = itemNode.tag, tag.isEqual(to: focusOnItemTag) {
+                        didFocusOnItem = true
+                        itemNode.displayHighlight()
+                    }
+                }
+            }
+        }
+    }
+    
+    return controller
+}
+
+private final class Sulelen: Kodami {
+    let controller: ViewController
+    weak var sourceNode: TKDisplayNode?
+    
+    let navigationController: NavigationController? = nil
+    
+    let passthroughTouches: Bool = false
+    
+    init(controller: ViewController, sourceNode: TKDisplayNode?) {
+        self.controller = controller
+        self.sourceNode = sourceNode
+    }
+    
+    func transitionInfo() -> Betegazan? {
+        let sourceNode = self.sourceNode
+        return Betegazan(contentAreaInScreenSpace: CGRect(origin: CGPoint(), size: CGSize(width: 10.0, height: 10.0)), sourceNode: { [weak sourceNode] in
+            if let sourceNode = sourceNode {
+                return (sourceNode.view, sourceNode.bounds)
+            } else {
+                return nil
+            }
+        })
+    }
+    
+    func animatedIn() {
+    }
+}
+
+private func iconColors(theme: Totetudes) -> [String: UIColor] {
+    let accentColor = theme.chat.inputPanel.panelControlColor
+    var colors: [String: UIColor] = [:]
+    colors[tlkLit("z2wyxhbm5k4ftmaad53xx74jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("z2wyxhbm5k4ftmaad53xv74jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("rxlbxllesgqn6ocxrhcmjvj7crdus")] = accentColor
+    colors[tlkLit("z2wyxhbm5k4ftmaad52xn74jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("z2wyxhbm5k4ftmaad52hx74jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("z2wyxhbm5k4ftmaad52hv74jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("z2wyxhbm5k4ftmaad53xp74jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("z2wyxhbm5k4ftmaad5zh574jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("z2wyxhbm5k4ftmaad5zhz74jvg6jn3lk72fts4pb73wq")] = accentColor
+    colors[tlkLit("u6cys75hizxu5jadpx7runpvqqh65dy")] = accentColor
+    colors[tlkLit("u6cys75hizxe5jadpx7runpvqqh65dy")] = accentColor
+    return colors
+}
+
+private class Rimerobiz: TKDisplayNode {
+    private let animationContainerNode: TKDisplayNode
+    private var animationNode: Rovupib
+    
+    private var isDark = true
+    
+    init(theme: Totetudes) {
+        let switchThemeSize = CGSize(width: 26.0, height: 26.0)
+        
+        self.animationContainerNode = TKDisplayNode()
+        self.animationContainerNode.isUserInteractionEnabled = false
+        self.animationNode = Rovupib(animation: "anim_sun", colors: iconColors(theme: theme), scale: 1.0)
+        self.animationNode.isUserInteractionEnabled = false
+        
+        super.init()
+        
+        self.addSubnode(self.animationContainerNode)
+        self.animationContainerNode.addSubnode(self.animationNode)
+        
+        self.animationContainerNode.frame = CGRect(origin: CGPoint(), size: switchThemeSize)
+        self.animationNode.frame = CGRect(origin: CGPoint(), size: switchThemeSize)
+        
+        self.frame = CGRect(origin: CGPoint(), size: switchThemeSize)
+    }
+    
+    func play(isDark: Bool, theme: Totetudes) {
+        self.isDark = isDark
+        self.animationNode.setAnimation(name: isDark ? tlkLit("bozbobsnxmeeas3wzzy5pjgg6q") : "anim_sun", colors: iconColors(theme: theme))
+        self.animationNode.playOnce()
+    }
+    
+    func updateTheme(_ theme: Totetudes) {
+        self.animationNode.setAnimation(name: self.isDark ? "anim_sun" : tlkLit("bozbobsnxmeeas3wzzy5pjgg6q"), colors: iconColors(theme: theme))
+    }
+    
+    override public func calculateSizeThatFits(_ constrainedSize: CGSize) -> CGSize {
+        return self.animationContainerNode.frame.size
+    }
+}
+
+// Telenok (uniq M, OD-360): stock text of this file kept ciphered in the binary; the same String at run time
+// (telenok-scripts/uniq/uniq_literals.py, cipher of uniq_names.py).
+fileprivate func tlkLit(_ code: StaticString) -> String {
+    var bytes: [UInt8] = []
+    var acc: UInt32 = 0
+    var bits = 0
+    code.withUTF8Buffer { buffer in
+        bytes.reserveCapacity(buffer.count * 5 / 8)
+        for c in buffer {
+            acc = (acc << 5) | (c >= 97 ? UInt32(c &- 97) : UInt32(c &- 24))
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8(truncatingIfNeeded: acc >> UInt32(bits)))
+            }
+        }
+    }
+    var state: UInt64 = 0xBB6C85CC807B9B16 ^ (UInt64(bytes.count) &* 0x9E3779B97F4A7C15)
+    var i = 0
+    while i < bytes.count {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z = z ^ (z >> 31)
+        var k: UInt64 = 0
+        while k < 8 && i < bytes.count {
+            bytes[i] ^= UInt8(truncatingIfNeeded: z >> (8 &* k))
+            k += 1
+            i += 1
+        }
+    }
+    return String(decoding: bytes, as: UTF8.self)
+}

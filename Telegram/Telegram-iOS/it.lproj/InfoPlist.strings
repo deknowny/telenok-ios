@@ -1,0 +1,8 @@
+/* Localized versions of Info.plist keys */
+
+"NSCameraUsageDescription" = "Ci serve per farti scattare, registrare e condividere foto e video, oltre che per fare videochiamate.";
+"NSPhotoLibraryUsageDescription" = "Ci serve per farti condividere foto e video dalla tua libreria foto.";
+"NSPhotoLibraryAddUsageDescription" = "Ci serve per farti salvare foto e video nella tua libreria foto.";
+"NSMicrophoneUsageDescription" = "Ci serve per farti registrare e condividere messaggi vocali e video con il sonoro.";
+"NSSiriUsageDescription" = "Puoi usare Siri per inviare messaggi.";
+"NSFaceIDUsageDescription" = "Puoi usare il Face ID per sbloccare l'app.";

@@ -1,0 +1,23 @@
+include "MediaId.fbs";
+include "MediaFile.fbs";
+include "MediaImage.fbs";
+namespace Virutaver;
+
+union Media_Value {
+    Media_MediaFile,
+    Media_MediaImage
+}
+
+table Media {
+    value:Media_Value (id: 1, required);
+}
+
+table Media_MediaFile {
+    file:MediaFile (id: 0, required);
+}
+
+table Media_MediaImage {
+    image:MediaImage (id: 0, required);
+}
+
+root_type Media;

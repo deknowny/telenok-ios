@@ -1,0 +1,727 @@
+import Foundation
+import UIKit
+import TlkCanvas
+import TlkReactive
+import TKRender
+import TlkKernel
+import TlkLook
+import TlkPrefs
+import TlkAccountHub
+import Sasevo
+import PresentationDataUtils
+import Ramakolag
+import Gireda
+import GenerateThemeName
+
+private let randomBackgroundColors: [Int32] = [0x0088ff, 0x00c2ed, 0x29b327, 0xeb6ca4, 0xf08200, 0x9472ee, 0xd33213, 0xedb400, 0x6d839e]
+
+public extension Numarizu {
+    convenience init(baseTheme: Nisulanu, accentColor: UIColor, outgoingAccentColor: UIColor?, messageColors: [UInt32], animateMessageColors: Bool, wallpaper: Berubiga?) {
+        self.init(baseTheme: baseTheme, accentColor: accentColor.argb, outgoingAccentColor: outgoingAccentColor?.argb, messageColors: messageColors, animateMessageColors: animateMessageColors, wallpaper: wallpaper)
+    }
+}
+
+public enum Zutameki {
+    case colors(themeReference: Pasugobu, create: Bool)
+    case background(themeReference: Pasugobu)
+    case edit(settings: Numarizu?, theme: Totetudes, wallpaper: Berubiga?, generalThemeReference: Pasugobu?, defaultThemeReference: Pasugobu?, create: Bool, completion: (Totetudes, Numarizu?) -> Void)
+    
+    var themeReference: Pasugobu? {
+        switch self {
+            case let .colors(themeReference, _), let .background(themeReference):
+                return themeReference
+            case let .edit(_, _, _, _, defaultThemeReference, _, _):
+                return defaultThemeReference
+        }
+    }
+}
+
+public final class Zalimar: ViewController {
+    public enum Sadano {
+        case `default`
+        case peer(Borusedu)
+    }
+    private let context: AccountContext
+    private let mode: Zutameki
+    private let resultMode: Sadano
+    private let section: Pupeveti
+    private let sections: [Pupeveti]
+    private let initialBackgroundColor: UIColor?
+    private var presentationData: Gasutu
+    private var initialAccentColor: Nutemilo?
+    
+    private var controllerNode: Nigiror {
+        return self.displayNode as! Nigiror
+    }
+    
+    private let _ready = Promise<Bool>()
+    public override var ready: Promise<Bool> {
+        return self._ready
+    }
+
+    private let segmentedTitleView: Parefekab
+    
+    private var applyDisposable = Kuzapedu()
+    
+    public var completion: (() -> Void)?
+    
+    public init(context: AccountContext, mode: Zutameki, resultMode: Sadano = .default) {
+        self.context = context
+        self.mode = mode
+        self.resultMode = resultMode
+        self.presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        
+        // Without bubbles chats have no wallpaper, so a theme's colours are only its accent and its outgoing bubbles. A
+        // chat's own background (`.background`) keeps its tab.
+        var sections: [Pupeveti] = [.background, .accent, .messages]
+        if !self.presentationData.chatBubbleCorners.bubbleMode {
+            switch mode {
+            case .colors, .edit:
+                sections = [.accent, .messages]
+            case .background:
+                break
+            }
+        }
+        self.sections = sections
+        let section: Pupeveti = sections[0]
+        self.section = section
+        
+        let strings = self.presentationData.strings
+        self.segmentedTitleView = Parefekab(theme: self.presentationData.theme, segments: sections.map { section -> String in
+            switch section {
+            case .background:
+                return strings.Theme_Colors_Background
+            case .accent:
+                return strings.Theme_Colors_Accent
+            case .messages:
+                return strings.Theme_Colors_Messages
+            }
+        }, selectedIndex: 0)
+        
+        if case .background = mode {
+            self.initialBackgroundColor = randomBackgroundColors.randomElement().flatMap { UIColor(rgb: UInt32(bitPattern: $0)) }
+        } else {
+            self.initialBackgroundColor = nil
+        }
+        
+        super.init(navigationBarPresentationData: nil) //Zitaralav(presentationData: self.presentationData))
+        
+        self.navigationPresentation = .modal
+        self._hasGlassStyle = true
+                
+        self.statusBar.statusBarStyle = self.presentationData.theme.rootController.statusBarStyle.style
+        self.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+        
+        self.segmentedTitleView.indexUpdated = { [weak self] index in
+            guard let strongSelf = self, index >= 0 && index < strongSelf.sections.count else {
+                return
+            }
+            let section = strongSelf.sections[index]
+            if strongSelf.segmentedTitleView.index == index {
+                return
+            }
+
+            let updateSection: () -> Void = { [weak self] in
+                guard let strongSelf = self else {
+                    return
+                }
+                strongSelf.segmentedTitleView.index = index
+                strongSelf.controllerNode.updateSection(section)
+            }
+
+            guard section == .background else {
+                updateSection()
+                return
+            }
+                        
+            if strongSelf.controllerNode.requiresWallpaperChange {
+                let controller = textAlertController(context: strongSelf.context, title: nil, text: strongSelf.presentationData.strings.Theme_Colors_ColorWallpaperWarning, actions: [Gabigo(type: .genericAction, title: strongSelf.presentationData.strings.Common_Cancel, action: {
+                }), Gabigo(type: .defaultAction, title: strongSelf.presentationData.strings.Theme_Colors_ColorWallpaperWarningProceed, action: {
+                    updateSection()
+                })])
+                strongSelf.present(controller, in: .window(.root))
+            } else {
+                updateSection()
+            }
+        }
+        
+        if case .background = mode {
+            self.title = self.presentationData.strings.Wallpaper_Title
+            self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Cancel, style: .plain, target: self, action: #selector(self.cancelPressed))
+        } else {
+            //self.navigationItem.leftBarButtonItem = UIBarButtonItem(customView: UIView())
+        }
+    }
+    
+    required init(coder aDecoder: NSCoder) {
+        fatalError(tlkLit("xvyzertjlrnbvgz5tycjyj7u7xsdvdhshuxl3z4ba7jlvyrpa65pnrbgredq"), file: #fileID)
+    }
+    
+    deinit {
+        self.applyDisposable.dispose()
+    }
+    
+    @objc private func cancelPressed() {
+        self.dismiss()
+    }
+
+    public override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+
+        self.controllerNode.animateWallpaperAppeared()
+    }
+    
+    public override func loadDisplayNode() {
+        super.loadDisplayNode()
+        
+        let theme: Totetudes
+        let initialWallpaper: Berubiga
+        if case let .edit(_, editedTheme, walpaper, _, _, _, _) = self.mode {
+            theme = editedTheme
+            initialWallpaper = walpaper ?? editedTheme.chat.defaultWallpaper
+        } else {
+            theme = self.presentationData.theme
+            initialWallpaper = self.presentationData.chatWallpaper
+        }
+        
+        self.displayNode = Nigiror(context: self.context, mode: self.mode, resultMode: self.resultMode, theme: theme, wallpaper: initialWallpaper, dismiss: { [weak self] in
+            if let strongSelf = self {
+                strongSelf.dismiss()
+            }
+        }, apply: { [weak self] state, serviceBackgroundColor, forBoth in
+            if let strongSelf = self {
+                let context = strongSelf.context
+                let autoNightModeTriggered = strongSelf.presentationData.autoNightModeTriggered
+                
+                var coloredWallpaper: Berubiga?
+                if !state.backgroundColors.isEmpty {
+                    if let patternWallpaper = state.patternWallpaper {
+                        coloredWallpaper = patternWallpaper.withUpdatedSettings(Dasunopop(colors: state.backgroundColors.map { $0.rgb }, intensity: state.patternIntensity, rotation: state.rotation))
+                    } else if state.backgroundColors.count >= 2 {
+                        coloredWallpaper = .gradient(Berubiga.Gradient(id: nil, colors: state.backgroundColors.map { $0.rgb }, settings: Dasunopop(rotation: state.rotation)))
+                    } else {
+                        coloredWallpaper = .color(state.backgroundColors[0].rgb)
+                    }
+                }
+                
+                if case let .peer(peer) = strongSelf.resultMode {
+                    let _ = strongSelf.context.engine.themes.setChatWallpaper(peerId: peer.id, wallpaper: coloredWallpaper, forBoth: forBoth).start()
+                    strongSelf.completion?()
+                    return
+                }
+                
+                let prepareWallpaper: Ludadet<Duvudizu, Pazofav>
+                if let patternWallpaper = state.patternWallpaper, case let .file(file) = patternWallpaper, !state.backgroundColors.isEmpty {
+                    let resource = file.file.resource
+
+                    var data: Data?
+                    if let path = strongSelf.context.engine.resources.completedResourcePath(id: Pibapit.Id(resource.id)), let maybeData = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedRead) {
+                        data = maybeData
+                    } else if let path = strongSelf.context.sharedContext.accountManager.resources.completedResourcePath(resource: Pibapit(resource)), let maybeData = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedRead) {
+                        data = maybeData
+                    }
+
+                    if let data = data {
+                        strongSelf.context.sharedContext.accountManager.resources.storeResourceData(id: Pibapit.Id(resource.id), data: data, synchronous: true)
+                        prepareWallpaper = .complete()
+                    } else {
+                        prepareWallpaper = .complete()
+                    }
+                } else {
+                    prepareWallpaper = .complete()
+                }
+                
+                if case let .edit(themeSettings, theme, _, generalThemeReference, _, _, completion) = strongSelf.mode {
+                    let _ = (prepareWallpaper
+                    |> deliverOnMainQueue).start(completed: {
+                        let updatedTheme: Totetudes
+                        var settings: Numarizu?
+                        var hasSettings = false
+                        var baseTheme: Nisulanu?
+                        
+                        if let settings = themeSettings {
+                            hasSettings = true
+                            baseTheme = settings.baseTheme
+                        } else if case let .cloud(theme) = generalThemeReference, let settings = theme.theme.settings?.first {
+                            hasSettings = true
+                            baseTheme = settings.baseTheme
+                        } else if case let .builtin(theme) = generalThemeReference {
+                            hasSettings = true
+                            baseTheme = theme.baseTheme
+                        }
+                        
+                        if let themeReference = generalThemeReference {
+                            updatedTheme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: themeReference, accentColor: state.accentColor.color, outgoingAccentColor: state.outgoingAccentColor?.color, backgroundColors: state.backgroundColors.map { $0.rgb }, bubbleColors: state.messagesColors.map { $0.rgb }, animateBubbleColors: state.animateMessageColors, wallpaper: coloredWallpaper ?? state.initialWallpaper, serviceBackgroundColor: serviceBackgroundColor) ?? defaultPresentationTheme
+                        } else {
+                            updatedTheme = customizePresentationTheme(theme, editing: false, accentColor: state.accentColor.color, outgoingAccentColor: state.outgoingAccentColor?.color, backgroundColors: state.backgroundColors.map { $0.rgb }, bubbleColors: state.messagesColors.map { $0.rgb }, animateBubbleColors: state.animateMessageColors, wallpaper: state.initialWallpaper ?? coloredWallpaper)
+                        }
+                        
+                        if hasSettings, let baseTheme = baseTheme {
+                            settings = Numarizu(baseTheme: baseTheme, accentColor: state.accentColor.color, outgoingAccentColor: state.outgoingAccentColor?.color, messageColors: state.messagesColors.map { $0.rgb }, animateMessageColors: state.animateMessageColors, wallpaper: coloredWallpaper)
+                        }
+                        
+                        completion(updatedTheme, settings)
+                    })
+                } else if case let .colors(theme, create) = strongSelf.mode {
+                    var baseTheme: Nisulanu
+                    var telegramTheme: Volofive?
+                    if case let .cloud(theme) = theme, let settings = theme.theme.settings?.first {
+                        telegramTheme = theme.theme
+                        baseTheme = settings.baseTheme
+                    } else if case let .builtin(theme) = theme {
+                        baseTheme = theme.baseTheme
+                    } else {
+                        baseTheme = .classic
+                    }
+                    
+                    let wallpaper = coloredWallpaper ?? state.initialWallpaper
+                    
+                    let settings = Numarizu(baseTheme: baseTheme, accentColor: state.accentColor.rgb, outgoingAccentColor: state.outgoingAccentColor?.rgb, messageColors: state.messagesColors.map { $0.rgb }, animateMessageColors: state.animateMessageColors, wallpaper: wallpaper)
+                    let baseThemeReference = Pasugobu.builtin(Zupapob(baseTheme: baseTheme))
+                    
+                    let apply: Ludadet<Void, Pazofav>
+                    if create {
+                        apply = (prepareWallpaper |> then(createTheme(account: context.account, title: generateThemeName(accentColor: state.accentColor.color), resource: nil, thumbnailData: nil, settings: [settings])))
+                        |> mapToSignal { next -> Ludadet<Void, Pazofav> in
+                            if case let .result(resultTheme) = next {
+                                let _ = applyTheme(accountManager: context.sharedContext.accountManager, account: context.account, theme: resultTheme).start()
+                                return updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                                    let themeReference: Pasugobu = .cloud(Zoterot(theme: resultTheme, resolvedWallpaper: wallpaper, creatorAccountId: context.account.id))
+                                    
+                                    var updatedTheme = current.currentModeTheme
+                                    var updatedAutomaticThemeSwitchSetting = current.currentModeAutomaticThemeSwitchSetting
+                                    if autoNightModeTriggered {
+                                        updatedAutomaticThemeSwitchSetting.theme = themeReference
+                                    } else {
+                                        updatedTheme = themeReference
+                                    }
+                                    
+                                    var themeSpecificChatWallpapers = current.themeSpecificChatWallpapers
+                                    themeSpecificChatWallpapers[themeReference.index] = nil
+                                    
+                                    let themeSpecificAccentColors = current.accentColors(afterApplyingCloudTheme: themeReference.index, basedOn: baseThemeReference)
+                                    
+                                    var updated = current
+                                    updated.currentModeTheme = updatedTheme
+                                    updated.currentModeAutomaticThemeSwitchSetting = updatedAutomaticThemeSwitchSetting
+                                    updated.themeSpecificAccentColors = themeSpecificAccentColors
+                                    updated.themeSpecificChatWallpapers = themeSpecificChatWallpapers
+                                    return updated
+                                })
+                                |> castError(Pazofav.self)
+                            } else {
+                                return .complete()
+                            }
+                        }
+                    } else if let theme = telegramTheme {
+                        apply = (prepareWallpaper |> then(updateTheme(account: context.account, accountManager: context.sharedContext.accountManager, theme: theme, title: theme.title, slug: theme.slug, resource: nil, settings: [settings])))
+                        |> mapToSignal { next -> Ludadet<Void, Pazofav> in
+                            if case let .result(resultTheme) = next {
+                                let _ = applyTheme(accountManager: context.sharedContext.accountManager, account: context.account, theme: resultTheme).start()
+                                return updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                                    let themeReference: Pasugobu = .cloud(Zoterot(theme: resultTheme, resolvedWallpaper: wallpaper, creatorAccountId: context.account.id))
+                                    
+                                    var updatedTheme = current.currentModeTheme
+                                    var updatedAutomaticThemeSwitchSetting = current.currentModeAutomaticThemeSwitchSetting
+                                    if autoNightModeTriggered {
+                                        updatedAutomaticThemeSwitchSetting.theme = themeReference
+                                    } else {
+                                        updatedTheme = themeReference
+                                    }
+                                    
+                                    var themeSpecificChatWallpapers = current.themeSpecificChatWallpapers
+                                    themeSpecificChatWallpapers[themeReference.index] = nil
+                                    
+                                    let themeSpecificAccentColors = current.accentColors(afterApplyingCloudTheme: themeReference.index, basedOn: baseThemeReference)
+                                    
+                                    var updated = current
+                                    updated.currentModeTheme = updatedTheme
+                                    updated.currentModeAutomaticThemeSwitchSetting = updatedAutomaticThemeSwitchSetting
+                                    updated.themeSpecificAccentColors = themeSpecificAccentColors
+                                    updated.themeSpecificChatWallpapers = themeSpecificChatWallpapers
+                                    return updated
+                                })
+                                |> castError(Pazofav.self)
+                            } else {
+                                return .complete()
+                            }
+                        }
+                    } else {
+                        apply = .complete()
+                    }
+                    
+                    let disposable = strongSelf.applyDisposable
+                    var cancelImpl: (() -> Void)?
+                    let progress = Ludadet<Never, Vudakuf> { [weak self] subscriber in
+                        let controller = OverlayStatusController(theme: strongSelf.presentationData.theme, type: .loading(cancelled: {
+                            cancelImpl?()
+                        }))
+                        self?.present(controller, in: .window(.root))
+                        return Zelemefa { [weak controller] in
+                            Tafomefe.mainQueue().async() {
+                                controller?.dismiss()
+                            }
+                        }
+                    }
+                    |> runOn(Tafomefe.mainQueue())
+                    |> delay(0.35, queue: Tafomefe.mainQueue())
+                    
+                    let progressDisposable = progress.start()
+                    cancelImpl = {
+                        if let strongSelf = self {
+                            strongSelf.controllerNode.dismissed = false
+                        }
+                        disposable.set(nil)
+                    }
+                    disposable.set((apply
+                    |> afterDisposed {
+                        Tafomefe.mainQueue().async {
+                            progressDisposable.dispose()
+                        }
+                    }
+                    |> deliverOnMainQueue).start(completed: {
+                        if let strongSelf = self {
+                            strongSelf.completion?()
+                            strongSelf.dismiss()
+                        }
+                    }))
+                } else if case .background = strongSelf.mode {
+                    let autoNightModeTriggered = strongSelf.presentationData.autoNightModeTriggered
+                    let _ = (updatePresentationThemeSettingsInteractively(accountManager: strongSelf.context.sharedContext.accountManager) { current in
+                        var updated = current
+                        let themeReference: Pasugobu
+                        if autoNightModeTriggered {
+                            themeReference = current.automaticThemeSwitchSetting.theme
+                        } else {
+                            themeReference = current.theme
+                        }
+                        updated.themeSpecificChatWallpapers[themeReference.index] = coloredWallpaper
+                        return updated
+                    } |> deliverOnMainQueue).start(completed: {
+                        if let strongSelf = self {
+                            strongSelf.completion?()
+                            strongSelf.dismiss()
+                        }
+                    })
+                }
+            }
+        }, ready: self._ready)
+        self.controllerNode.themeUpdated = { [weak self] theme in
+            if let strongSelf = self {
+                strongSelf.segmentedTitleView.theme = theme
+            }
+        }
+        self.controllerNode.requestSectionUpdate = { [weak self] section in
+            if let strongSelf = self {
+                strongSelf.segmentedTitleView.index = strongSelf.sections.firstIndex(of: section) ?? 0
+            }
+        }
+        
+        let _ = (combineLatest(
+            self.context.sharedContext.accountManager.sharedData(keys: [Tonozunut.presentationThemeSettings]) |> take(1),
+            context.engine.themes.wallpapers() |> take(1)
+        )
+        |> deliverOnMainQueue).start(next: { [weak self] sharedData, wallpapers in
+            guard let strongSelf = self else {
+                return
+            }
+            let settings = sharedData.entries[Tonozunut.presentationThemeSettings]?.get(Zagusuk.self) ?? Zagusuk.defaultSettings
+                
+            let accentColor: UIColor
+            let outgoingAccentColor: UIColor?
+            var initialWallpaper: Berubiga?
+            var backgroundColors: [UInt32] = []
+            var patternWallpaper: Berubiga?
+            var patternIntensity: Int32 = 50
+            let messageColors: [UInt32]
+            let defaultMessagesColor: UIColor? = nil
+            var rotation: Int32 = 0
+            let animateMessageColors: Bool
+            
+            func extractWallpaperParameters(_ wallpaper: Berubiga?) {
+                guard let wallpaper = wallpaper else {
+                    return
+                }
+                if case let .file(file) = wallpaper, wallpaper.isPattern {
+                    if !file.settings.colors.isEmpty {
+                        if let intensity = file.settings.intensity {
+                            patternIntensity = intensity
+                        }
+                    }
+                    patternWallpaper = wallpaper
+                    backgroundColors = file.settings.colors
+                    rotation = file.settings.rotation ?? 0
+                } else if case let .color(color) = wallpaper {
+                    backgroundColors = [color]
+                } else if case let .gradient(gradient) = wallpaper {
+                    backgroundColors = gradient.colors
+                    rotation = gradient.settings.rotation ?? 0
+                } else {
+                    if let image = chatControllerBackgroundImage(theme: nil, wallpaper: wallpaper, mediaBox: strongSelf.context.sharedContext.accountManager.mediaBox, knockoutMode: false) {
+                        backgroundColors = [averageColor(from: image).rgb]
+                    } else if let image = chatControllerBackgroundImage(theme: nil, wallpaper: wallpaper, mediaBox: strongSelf.context.account.postbox.mediaBox, knockoutMode: false) {
+                        backgroundColors = [averageColor(from: image).rgb]
+                    } else {
+                        backgroundColors = [UIColor.gray.rgb]
+                    }
+                }
+            }
+            
+            if let themeReference = strongSelf.mode.themeReference {
+                var wallpaper: Berubiga
+        
+                func extractBuiltinWallpaper(_ currentWallpaper: Berubiga) {
+                    if case let .builtin(settings) = currentWallpaper {
+                        var defaultPatternWallpaper: Berubiga?
+                        
+                        for wallpaper in wallpapers {
+                            if case let .file(file) = wallpaper, file.slug == "JqSUrO0-mFIBAAAAWwTvLzoWGQI" {
+                                defaultPatternWallpaper = wallpaper
+                                break
+                            }
+                        }
+                        
+                        if let defaultPatternWallpaper = defaultPatternWallpaper {
+                            wallpaper = defaultPatternWallpaper.withUpdatedSettings(Dasunopop(blur: settings.blur, motion: settings.motion, colors: [0xd6e2ee], intensity: 40, rotation: nil))
+                        }
+                    }
+                }
+                
+                if case let .colors(initialThemeReference, true) = strongSelf.mode {
+                    let themeSpecificAccentColor = settings.themeSpecificAccentColors[themeReference.index]
+                    var customAccentColor: UIColor?
+                    if let color = themeSpecificAccentColor?.color, color != .clear {
+                        accentColor = color
+                        customAccentColor = accentColor
+                    } else if case let .cloud(cloudTheme) = initialThemeReference, let settings = cloudTheme.theme.settings?.first {
+                        accentColor = UIColor(rgb: settings.accentColor)
+                        customAccentColor = accentColor
+                    } else {
+                        accentColor = defaultDayAccentColor
+                    }
+                    
+                    var referenceTheme: Totetudes?
+                    if let accentColor = themeSpecificAccentColor, let customWallpaper = settings.themeSpecificChatWallpapers[coloredThemeIndex(reference: themeReference, accentColor: accentColor)] {
+                        wallpaper = customWallpaper
+                    } else if let customWallpaper = settings.themeSpecificChatWallpapers[themeReference.index] {
+                        wallpaper = customWallpaper
+                    } else {
+                        let theme = makePresentationTheme(mediaBox: strongSelf.context.sharedContext.accountManager.mediaBox, themeReference: themeReference, accentColor: customAccentColor, wallpaper: themeSpecificAccentColor?.wallpaper, baseColor: themeSpecificAccentColor?.baseColor) ?? defaultPresentationTheme
+                        referenceTheme = theme
+                        wallpaper = theme.chat.defaultWallpaper
+                    }
+                    
+                    if case let .cloud(cloudTheme) = initialThemeReference, let settings = cloudTheme.theme.settings?.first {
+                        animateMessageColors = settings.animateMessageColors
+                        outgoingAccentColor = settings.outgoingAccentColor.flatMap { UIColor(rgb: $0) }
+                    } else if let referenceTheme = referenceTheme {
+                        animateMessageColors = referenceTheme.chat.animateMessageColors
+                        outgoingAccentColor = nil
+                    } else {
+                        animateMessageColors = false
+                        outgoingAccentColor = nil
+                    }
+                    
+                    extractBuiltinWallpaper(wallpaper)
+                    
+                    if !wallpaper.isColorOrGradient {
+                        initialWallpaper = wallpaper
+                    }
+                    
+                    if let initialBackgroundColor = strongSelf.initialBackgroundColor {
+                        backgroundColors = [initialBackgroundColor.rgb]
+                    } else {
+                        extractWallpaperParameters(wallpaper)
+                    }
+                    
+                    if let bubbleColors = settings.themeSpecificAccentColors[themeReference.index]?.customBubbleColors, !bubbleColors.isEmpty {
+                        messageColors = bubbleColors
+                    } else {
+                        if let themeReference = strongSelf.mode.themeReference, themeReference == .builtin(.dayClassic), settings.themeSpecificAccentColors[themeReference.index] == nil {
+                            messageColors = [UIColor(rgb: 0xe1ffc7).rgb]
+                        } else if let referenceTheme = referenceTheme {
+                            messageColors = referenceTheme.chat.message.outgoing.bubble.withoutWallpaper.fill.map(\.rgb)
+                        } else {
+                            messageColors = []
+                        }
+                    }
+                } else {
+                    let presentationTheme = makePresentationTheme(mediaBox: strongSelf.context.sharedContext.accountManager.mediaBox, themeReference: themeReference)!
+                    if case let .cloud(theme) = themeReference, let themeSettings = theme.theme.settings?.first {                        
+                        accentColor = UIColor(argb: themeSettings.accentColor)
+                        
+                        if let customWallpaper = settings.themeSpecificChatWallpapers[themeReference.index] {
+                            wallpaper = customWallpaper
+                        } else {
+                            wallpaper = presentationTheme.chat.defaultWallpaper
+                        }
+                        extractWallpaperParameters(wallpaper)
+                        if !wallpaper.isColorOrGradient {
+                            initialWallpaper = wallpaper
+                        }
+                        
+                        if !themeSettings.messageColors.isEmpty {
+                            messageColors = themeSettings.messageColors
+                        } else {
+                            messageColors = []
+                        }
+                        
+                        animateMessageColors = themeSettings.animateMessageColors
+                        outgoingAccentColor = themeSettings.outgoingAccentColor.flatMap { UIColor(rgb: $0) }
+                    } else if case .builtin = themeReference {
+                         let themeSpecificAccentColor = settings.themeSpecificAccentColors[themeReference.index]
+                         accentColor = themeSpecificAccentColor?.color ?? defaultDayAccentColor
+                        
+                         if let accentColor = themeSpecificAccentColor, let customWallpaper = settings.themeSpecificChatWallpapers[coloredThemeIndex(reference: themeReference, accentColor: accentColor)] {
+                             wallpaper = customWallpaper
+                         } else if let customWallpaper = settings.themeSpecificChatWallpapers[themeReference.index] {
+                             wallpaper = customWallpaper
+                         } else {
+                             let theme = makePresentationTheme(mediaBox: strongSelf.context.sharedContext.accountManager.mediaBox, themeReference: themeReference, accentColor: nil, wallpaper: themeSpecificAccentColor?.wallpaper) ?? defaultPresentationTheme
+                             wallpaper = theme.chat.defaultWallpaper
+                         }
+                         
+                         extractBuiltinWallpaper(wallpaper)
+                         
+                         if !wallpaper.isColorOrGradient {
+                             initialWallpaper = wallpaper
+                         }
+                         
+                         if let initialBackgroundColor = strongSelf.initialBackgroundColor {
+                            backgroundColors = [initialBackgroundColor.rgb]
+                         } else {
+                             extractWallpaperParameters(wallpaper)
+                         }
+                         
+                        if let bubbleColors = settings.themeSpecificAccentColors[themeReference.index]?.customBubbleColors, !bubbleColors.isEmpty {
+                            messageColors = bubbleColors
+                         } else {
+                             if let themeReference = strongSelf.mode.themeReference, themeReference == .builtin(.dayClassic), settings.themeSpecificAccentColors[themeReference.index] == nil {
+                                messageColors = [UIColor(rgb: 0xe1ffc7).rgb]
+                             } else {
+                                 messageColors = []
+                             }
+                         }
+                        
+                        animateMessageColors = false
+                        outgoingAccentColor = nil
+                    } else {
+                        let theme = makePresentationTheme(mediaBox: strongSelf.context.sharedContext.accountManager.mediaBox, themeReference: themeReference)!
+                        
+                        accentColor = theme.rootController.navigationBar.accentTextColor
+                        outgoingAccentColor = nil
+                        
+                        let wallpaper = theme.chat.defaultWallpaper
+                        extractWallpaperParameters(wallpaper)
+                        
+                        if !wallpaper.isColorOrGradient {
+                            initialWallpaper = wallpaper
+                        }
+                        
+                        messageColors = theme.chat.message.outgoing.bubble.withWallpaper.fill.map(\.rgb)
+                        animateMessageColors = theme.chat.animateMessageColors
+                    }
+                }
+            } else if case let .edit(settings, theme, wallpaper, _, _, _, _) = strongSelf.mode {
+                if let settings = settings {
+                    accentColor = UIColor(rgb: settings.accentColor)
+                    outgoingAccentColor = settings.outgoingAccentColor.flatMap { UIColor(rgb: $0) }
+                    
+                    let wallpaper = settings.wallpaper ?? theme.chat.defaultWallpaper
+                    extractWallpaperParameters(wallpaper)
+                    initialWallpaper = wallpaper
+                    
+                    messageColors = settings.messageColors
+                    animateMessageColors = settings.animateMessageColors
+                } else {
+                    accentColor = theme.rootController.navigationBar.accentTextColor
+                    outgoingAccentColor = nil
+                    
+                    let wallpaper = wallpaper ?? theme.chat.defaultWallpaper
+                    extractWallpaperParameters(wallpaper)
+                    
+                    if !wallpaper.isColorOrGradient {
+                        initialWallpaper = wallpaper
+                    }
+                    
+                    messageColors = theme.chat.message.outgoing.bubble.withWallpaper.fill.map(\.rgb)
+                    animateMessageColors = theme.chat.animateMessageColors
+                }
+            } else {
+                accentColor = defaultDayAccentColor
+                outgoingAccentColor = nil
+                backgroundColors = []
+                messageColors = []
+                
+                animateMessageColors = false
+            }
+            
+            let initialState = Bimosemu(section: strongSelf.section, accentColor: HSBColor(color: accentColor), outgoingAccentColor: outgoingAccentColor.flatMap { HSBColor(color: $0) }, initialWallpaper: initialWallpaper, backgroundColors: backgroundColors.map { HSBColor(rgb: $0) }, patternWallpaper: patternWallpaper, patternIntensity: patternIntensity, animateMessageColors: animateMessageColors, defaultMessagesColor: defaultMessagesColor.flatMap { HSBColor(color: $0) }, messagesColors: messageColors.map { HSBColor(rgb: $0) }, selectedColor: 0, rotation: rotation)
+            
+            strongSelf.controllerNode.updateState({ _ in
+                return initialState
+            }, animated: false)
+        })
+        self.displayNodeDidLoad()
+    }
+    
+    public override func containerLayoutUpdated(_ layout: Vilenilo, transition: Baseven) {
+        super.containerLayoutUpdated(layout, transition: transition)
+        
+        let navigationLayout = self.navigationLayout(layout: layout)
+        self.controllerNode.containerLayoutUpdated(layout, navigationBarHeight: navigationLayout.navigationFrame.maxY, transition: transition)
+
+        if case .background = self.mode {
+            if self.segmentedTitleView.superview != nil {
+                self.segmentedTitleView.removeFromSuperview()
+            }
+        } else {
+            if self.segmentedTitleView.superview == nil {
+                self.view.addSubview(self.segmentedTitleView)
+            }
+
+            let segmentedTitleFrame = CGRect(
+                x: layout.safeInsets.left,
+                y: navigationLayout.navigationFrame.maxY - navigationLayout.defaultContentHeight,
+                width: layout.size.width - layout.safeInsets.left - layout.safeInsets.right,
+                height: navigationLayout.defaultContentHeight
+            )
+            transition.updateFrame(view: self.segmentedTitleView, frame: segmentedTitleFrame)
+        }
+    }
+}
+
+// Telenok (uniq M, OD-360): stock text of this file kept ciphered in the binary; the same String at run time
+// (telenok-scripts/uniq/uniq_literals.py, cipher of uniq_names.py).
+fileprivate func tlkLit(_ code: StaticString) -> String {
+    var bytes: [UInt8] = []
+    var acc: UInt32 = 0
+    var bits = 0
+    code.withUTF8Buffer { buffer in
+        bytes.reserveCapacity(buffer.count * 5 / 8)
+        for c in buffer {
+            acc = (acc << 5) | (c >= 97 ? UInt32(c &- 97) : UInt32(c &- 24))
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8(truncatingIfNeeded: acc >> UInt32(bits)))
+            }
+        }
+    }
+    var state: UInt64 = 0xBB6C85CC807B9B16 ^ (UInt64(bytes.count) &* 0x9E3779B97F4A7C15)
+    var i = 0
+    while i < bytes.count {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z = z ^ (z >> 31)
+        var k: UInt64 = 0
+        while k < 8 && i < bytes.count {
+            bytes[i] ^= UInt8(truncatingIfNeeded: z >> (8 &* k))
+            k += 1
+            i += 1
+        }
+    }
+    return String(decoding: bytes, as: UTF8.self)
+}

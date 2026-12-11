@@ -1,0 +1,4 @@
+module CTlkSqlite [system] {
+    header "shim.h"
+    export *
+}

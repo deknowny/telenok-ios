@@ -1,0 +1,8 @@
+# Linguist overrides for vendored code
+submodules/AsyncDisplayKit/* linguist-vendored
+submodules/lottie-ios/* linguist-vendored
+submodules/sqlcipher/* linguist-vendored
+third-party/* linguist-vendored
+
+# Append-only lists every branch adds a line to: no merge conflicts in the queue
+telenok-scripts/citrus/host-tests.txt merge=union

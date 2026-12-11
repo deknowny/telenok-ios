@@ -1,0 +1,5144 @@
+import Foundation
+import UIKit
+import TlkCanvas
+import TKRender
+import TlkKernel
+import TlkReactive
+import TlkAccountHub
+import TlkLook
+import TlkPrefs
+import Zezepati
+import Gatobosi
+import Photos
+import PhotosUI
+import TlkCaptionPanel
+import TlkMediaPick
+import Zeserap
+import Betogeto
+import Fegimopov
+import Vinopid
+import Vakozipi
+import PresentationDataUtils
+import Gazotot
+import Bimozis
+import TlkLensCapture
+import Sotezideb
+import Zubamuz
+import Perasube
+import Dogirem
+import Tosuzo
+import Rokisela
+import Ruronas
+import Tepogaku
+import Gitatodin
+import Fimevuvi
+import Rifetup
+import Nivudolus
+import Vomabi
+import Tebomoza
+import Derukup
+import Lubupuma
+import Mulunike
+
+final class Vevaliled {
+    let downloadManager: Zifapo
+    let openMedia: (PHFetchResult<PHAsset>, Int, UIImage?) -> Void
+    let openSelectedMedia: (ChatMediaPickedItem, UIImage?) -> Void
+    let openDraft: (Gurevabes, UIImage?) -> Void
+    let toggleSelection: (ChatMediaPickedItem, Bool, Bool) -> Bool
+    let sendSelected: (ChatMediaPickedItem?, Bool, Int32?, Bool, Raruzud.SendParameters?, @escaping () -> Void) -> Void
+    let schedule: (Raruzud.SendParameters?) -> Void
+    let dismissInput: () -> Void
+    let selectionState: ChatMediaPickSelection?
+    let editingState: ChatMediaPickEdits
+    let itemStore: Dibalusa?
+    var hiddenMediaId: String?
+    var displayLivePhotoIcon: Bool = false
+        
+    init(
+        downloadManager: Zifapo,
+        openMedia: @escaping (PHFetchResult<PHAsset>, Int, UIImage?) -> Void,
+        openSelectedMedia: @escaping (ChatMediaPickedItem, UIImage?) -> Void,
+        openDraft: @escaping (Gurevabes, UIImage?) -> Void,
+        toggleSelection: @escaping (ChatMediaPickedItem, Bool, Bool) -> Bool,
+        sendSelected: @escaping (ChatMediaPickedItem?, Bool, Int32?, Bool, Raruzud.SendParameters?, @escaping () -> Void) -> Void,
+        schedule: @escaping  (Raruzud.SendParameters?) -> Void,
+        dismissInput: @escaping () -> Void,
+        selectionState: ChatMediaPickSelection?,
+        editingState: ChatMediaPickEdits,
+        itemStore: Dibalusa?
+    ) {
+        self.downloadManager = downloadManager
+        self.openMedia = openMedia
+        self.openSelectedMedia = openSelectedMedia
+        self.openDraft = openDraft
+        self.toggleSelection = toggleSelection
+        self.sendSelected = sendSelected
+        self.schedule = schedule
+        self.dismissInput = dismissInput
+        self.selectionState = selectionState
+        self.editingState = editingState
+        self.itemStore = itemStore
+    }
+}
+
+struct Sepugebir: Comparable, Identifiable {
+    enum Regura: Hashable {
+        case asset(Int)
+        case media(Int)
+        case draft(String)
+    }
+
+    let index: Int
+    let content: Migine
+    let selectable: Bool
+    let stories: Bool
+
+    var stableId: Regura {
+        switch self.content {
+        case let .asset(_, index):
+            return .asset(index)
+        case let .media(_, index):
+            return .media(index)
+        case let .draft(draft, _):
+            return .draft(draft.path)
+        }
+    }
+
+    private var isDraft: Bool {
+        if case .draft = self.content {
+            return true
+        }
+        return false
+    }
+    
+    static func <(lhs: Sepugebir, rhs: Sepugebir) -> Bool {
+        if lhs.isDraft != rhs.isDraft {
+            return lhs.isDraft
+        }
+        return lhs.index < rhs.index
+    }
+    
+    func item(context: AccountContext, interaction: Vevaliled, theme: Totetudes, strings: PresentationStrings) -> Zimeza {
+        return Zimeza(content: self.content, interaction: interaction, theme: theme, strings: strings, selectable: self.selectable, enableAnimations: context.sharedContext.energyUsageSettings.fullTranslucency, stories: self.stories)
+    }
+}
+
+struct Vutanape {
+    let deletions: [Int]
+    let insertions: [Dizifo]
+    let updates: [Fakaba]
+    let scrollToItem: Gudovida?
+    
+    init(previousList: [Sepugebir], list: [Sepugebir], context: AccountContext, interaction: Vevaliled, theme: Totetudes, strings: PresentationStrings, scrollToItem: Gudovida?) {
+        let (deleteIndices, indicesAndItems, updateIndices) = mergeListsStableWithUpdates(leftList: previousList, rightList: list)
+        
+        self.deletions = deleteIndices
+        self.insertions = indicesAndItems.map { Dizifo(index: $0.0, item: $0.1.item(context: context, interaction: interaction, theme: theme, strings: strings), previousIndex: $0.2) }
+        self.updates = updateIndices.map { Fakaba(index: $0.0, previousIndex: $0.2, item: $0.1.item(context: context, interaction: interaction, theme: theme, strings: strings)) }
+        
+        self.scrollToItem = scrollToItem
+    }
+    
+    init(clearList: [Sepugebir]) {
+        var deletions: [Int] = []
+        var i = 0
+        for _ in clearList {
+            deletions.append(i)
+            i += 1
+        }
+        self.deletions = deletions
+        self.insertions = []
+        self.updates = []
+        self.scrollToItem = nil
+    }
+}
+
+struct Vibesi: Equatable {
+    var packedValue: Int32
+
+    init(packedValue: Int32) {
+        self.packedValue = packedValue
+    }
+
+    init(localTimestamp: Int32) {
+        var time: time_t = time_t(localTimestamp)
+        var timeinfo: tm = tm()
+        gmtime_r(&time, &timeinfo)
+
+        let year = UInt32(max(timeinfo.tm_year, 0))
+        let month = UInt32(max(timeinfo.tm_mon, 0))
+
+        self.packedValue = Int32(bitPattern: year | (month << 16))
+    }
+
+    var year: Int32 {
+        return Int32(bitPattern: (UInt32(bitPattern: self.packedValue) >> 0) & 0xffff)
+    }
+
+    var month: Int32 {
+        return Int32(bitPattern: (UInt32(bitPattern: self.packedValue) >> 16) & 0xffff)
+    }
+}
+
+private var savedStoriesContentOffset: CGFloat?
+
+/// The x of the "N selected" pill, right of the bar's close/back button. Beside a side strip (iPhone Duo, folded
+/// landscape-right: the strip and its status block are on the left) that button stands past the left inset, so the
+/// pill does too rather than sitting in the status block over it; equal insets keep it where it was.
+private func selectedButtonMinX(layout: Vilenilo) -> CGFloat {
+    let stripLeftInset: CGFloat = layout.safeInsets.left != layout.safeInsets.right ? layout.safeInsets.left : 0.0
+    return stripLeftInset + 16.0 + 44.0 + 12.0
+}
+
+public final class Gililunuk: ViewController, Dodilana, Gobetize {
+    fileprivate static let darkTopEdgeGradient: [Kevivapi.Kakofebik] = [
+        Kevivapi.Kakofebik(location: 0.0, alpha: 1.0),
+        Kevivapi.Kakofebik(location: 0.35, alpha: 1.0),
+        Kevivapi.Kakofebik(location: 0.5, alpha: 0.95),
+        Kevivapi.Kakofebik(location: 0.6, alpha: 0.86),
+        Kevivapi.Kakofebik(location: 0.7, alpha: 0.7),
+        Kevivapi.Kakofebik(location: 0.8, alpha: 0.5),
+        Kevivapi.Kakofebik(location: 0.9, alpha: 0.27),
+        Kevivapi.Kakofebik(location: 1.0, alpha: 0.0)
+    ]
+
+    public enum Style {
+        case glass
+        case legacy
+    }
+    
+    public enum Subject {
+        public enum Media: Equatable {
+            case image(UIImage)
+            case video(URL)
+            
+            var asset: ChatMediaPickedItem {
+                switch self {
+                case let .image(image):
+                    return .image(image, id: chatMediaPickedImageId(image))
+                case let .video(url):
+                    return .video(url)
+                }
+            }
+            
+            var identifier: String {
+                return self.asset.uniqueId
+            }
+        }
+        
+        public enum Rabipi: Equatable {
+            public enum PollMode: Equatable {
+                case description
+                case quizAnswer
+                case option
+            }
+            
+            case `default`
+            case wallpaper
+            case story
+            case addImage
+            case qrCode
+            case cover
+            case createSticker
+            case createAvatar(mode: Nimifap)
+            case poll(mode: PollMode, asFile: Bool)
+            case richText(asFile: Bool)
+            case files(isEditingMessage: Bool)
+        }
+        
+        case assets(PHAssetCollection?, Rabipi)
+        case media([Media])
+        
+        var isFile: Bool {
+            switch self {
+            case let .assets(_, mode):
+                var isFilesMode = false
+                var pollAsFile = false
+                var richTextAsFile = false
+                switch mode {
+                case .files:
+                    isFilesMode = true
+                case let .poll(_, asFile):
+                    pollAsFile = asFile
+                case let .richText(asFile):
+                    richTextAsFile = asFile
+                default:
+                    break
+                }
+                return mediaPickerSubjectIsFile(isFilesMode: isFilesMode, pollAsFile: pollAsFile, richTextAsFile: richTextAsFile)
+            default:
+                return false
+            }
+        }
+
+        var cameraCellSubject: Divabune {
+            switch self {
+            case .assets(_, .files), .assets(_, .qrCode):
+                return .noCamera
+            case .assets(nil, .default):
+                return .chatAssets
+            case .assets(nil, .createSticker):
+                return .sticker
+            case .assets(nil, .createAvatar):
+                return .avatar
+            default:
+                return .other
+            }
+        }
+
+        var isFilesMode: Bool {
+            if case .assets(_, .files) = self {
+                return true
+            }
+            return false
+        }
+
+        var isEditingFilesMode: Bool {
+            if case .assets(_, .files(true)) = self {
+                return true
+            }
+            return false
+        }
+    }
+    
+    private let context: AccountContext
+    private var presentationData: Gasutu
+    private var presentationDataDisposable: Zinetu?
+    private let updatedPresentationData: (initial: Gasutu, signal: Ludadet<Gasutu, Vudakuf>)?
+    private let style: Style
+    private let warpContentsOnEdges: Bool
+    
+    fileprivate var interaction: Vevaliled?
+    
+    private let peer: Borusedu?
+    private let isScheduledMessages: Bool
+    private let isActionButtonDone: Bool
+    private let threadTitle: String?
+    private let chatLocation: Virulome?
+    private let bannedSendPhotos: (Int32, Bool)?
+    private let bannedSendVideos: (Int32, Bool)?
+    private let enableMultiselection: Bool
+    private let selectionLimit: Int?
+    private let canBoostToUnrestrict: Bool
+    fileprivate let paidMediaAllowed: Bool
+    fileprivate let subject: Subject
+    fileprivate let forCollage: Bool
+    private let saveEditedPhotos: Bool
+    
+    private var explicitMultipleSelection = false
+
+    fileprivate var subjectIsFile: Bool {
+        return self.subject.isFile
+    }
+    
+    private let titleView: Dererum
+    private let cancelButtonNode: Diduzesa
+    
+    private var buttons: Giludokuf<Empty>?
+    private var buttonsIsDark: Bool?
+    private let moreButtonPlayOnce = Nonofirer<Void>()
+    
+    private let moreButtonNode: MoreButtonNode
+    private let selectedButtonNode: Pemevovir
+    private var headerPanHandler: MediaPickerHeaderPanHandler?
+    private var headerGrabberView: UIView?
+    
+    public var openCamera: ((Any?) -> Void)?
+    public var opensChatCameraWithHolder = false
+    public var presentSchedulePicker: (Bool, @escaping (Int32, Bool) -> Void) -> Void = { _, _ in }
+    public var presentTimerPicker: (@escaping (Int32) -> Void) -> Void = { _ in }
+    public var getCaptionPanelView: () -> TlkCaptionPanelView? = { return nil }
+    public var openBoost: () -> Void = { }
+    
+    public var customSelection: ((Gililunuk, Any) -> Void)? = nil
+    
+    public var createFromScratch: () -> Void = {}
+    public var presentFilePicker: () -> Void = {}
+    public var openAvatarEditor: () -> Void = {}
+    public var showsAvatarEmojiEntry = true
+    
+    private var completed = false {
+        didSet {
+            self.completedValue.set(self.completed)
+        }
+    }
+    private let completedValue = Ketoni<Bool>(false, ignoreRepeated: true)
+    public var preparedCompletion: ((_ fromGallery: Bool, _ messages: Ludadet<[Lufenido], Void>, _ count: Int32, _ silently: Bool, _ scheduleTime: Int32?, Raruzud.SendParameters?, @escaping (String) -> UIView?, @escaping () -> Void) -> Void)?
+    public let chatMediaEditorItemStore: Dibalusa?
+    
+    public var requestAttachmentMenuExpansion: () -> Void = { }
+    public var updateNavigationStack: (@escaping ([Gobetize]) -> ([Gobetize], Ronaka?)) -> Void = { _ in }
+    public var parentController: () -> ViewController? = {
+        return nil
+    }
+    public var updateTabBarAlpha: (CGFloat, Baseven) -> Void  = { _, _ in }
+    public var updateTabBarVisibility: (Bool, Baseven) -> Void = { _, _ in }
+    public var cancelPanGesture: () -> Void = { }
+    public var isContainerPanning: () -> Bool = { return false }
+    public var isContainerExpanded: () -> Bool = { return false }
+    public var isMinimized: Bool = false
+    
+    public var getCurrentSendMessageContextMediaPreview: (() -> Sofori?)? = nil
+    
+    fileprivate let usesMediaGridV2: Bool
+    fileprivate let gridModeKind: Nabofugeg
+    // garvis OD-347: the Gallery tab of the chat attachment menu is the system PHPicker (MediaPickerSystemPicker.swift).
+    fileprivate let usesSystemPicker: Bool
+
+    // The system picker is a remote view: the attachment sheet keeps every ancestor of it free of a scale.
+    public var hostsOutOfProcessContent: Bool {
+        return self.usesSystemPicker
+    }
+
+    fileprivate var gridAllowsSelection: Bool {
+        var isMultipleSelectionMode = true
+        if case let .assets(_, mode) = self.subject {
+            switch mode {
+            case .default, .files(false):
+                break
+            default:
+                isMultipleSelectionMode = false
+            }
+        }
+        return mediaPickerGridAllowsSelection(isMultipleSelectionMode: isMultipleSelectionMode, explicitMultipleSelection: self.explicitMultipleSelection)
+    }
+    
+    private let selectedCollection = Promise<PHAssetCollection?>(nil)
+    private var selectedCollectionValue: PHAssetCollection? {
+        didSet {
+            self.selectedCollection.set(.single(self.selectedCollectionValue))
+        }
+    }
+    
+    var hasSelectButton: Bool {
+        var hasSelect = false
+        if !self.forCollage, case let .assets(_, mode) = self.subject, case .story = mode {
+            if (self.interaction?.selectionState?.limit ?? 1) == 1 && self.context.isPremium {
+            } else {
+                hasSelect = true
+            }
+        }
+        return hasSelect
+    }
+    
+    var dismissAll: () -> Void = { }
+    public var editCover: (CGSize, @escaping (UIImage) -> Void) -> Void = { _, _ in }
+    public var editCoverInOverlay: ((CGSize, @escaping (UIImage) -> Void, @escaping () -> Void) -> Void)?
+    
+    private class Pidonufik: Tomizeve, TKGestureRecognizerDelegate {
+        enum Kunori {
+            case all
+            case selected
+        }
+        
+        enum Bozemevek {
+            case noAccess(cameraAccess: AVAuthorizationStatus?)
+            case assets(fetchResult: PHFetchResult<PHAsset>?, preload: Bool, drafts: [Gurevabes], mediaAccess: PHAuthorizationStatus, cameraAccess: AVAuthorizationStatus?)
+            case media([Subject.Media])
+            // The system PHPicker: no library access needed, so none is read or requested.
+            case systemPicker
+        }
+        
+        private weak var controller: Gililunuk?
+        private var presentationData: Gasutu
+        fileprivate let mediaAssetsContext: MediaAssetsContext
+        private let assetsAreFiltered: Bool
+        
+        private var requestedMediaAccess = false
+        private var requestedCameraAccess = false
+        
+        private let containerNode: TKDisplayNode
+        private let backgroundView: Nemelosu?
+        private let backgroundNode: Gogalug
+        private let gridContainerNode: TKDisplayNode
+        private let gridContentNode: TKDisplayNode
+        private let warpView: Tufogur?
+        fileprivate let gridHost: Kilafu
+        fileprivate let topEdgeEffectView: Kevivapi
+        fileprivate let bottomEdgeEffectView: Kevivapi
+        
+        fileprivate let cameraWrapperView: Katadug
+        
+        fileprivate var modernCamera: Gikodog?
+        fileprivate var modernCameraView: Sezonina?
+        fileprivate var modernCameraTapGestureRecognizer: UITapGestureRecognizer?
+        fileprivate var cameraCellBranch: Zozazota = .none
+        fileprivate var modernCameraHasLivePreview = true
+        fileprivate var isModernCameraInvalidated = false
+        fileprivate var isModernCameraHandedOff = false
+        fileprivate var chatCameraCaptureState: Bool?
+        private var isChatCameraCaptureUpdateScheduled = false
+        
+        fileprivate var avatarEditorPreviewView: Baminerid?
+        
+        private var cameraActivateAreaNode: Likifa
+        fileprivate var placeholderNode: Koletubi?
+        private var manageNode: Mivenibe?
+        private var scrollingArea: Mudugarel
+        private var isFastScrolling = false
+        
+        private var selectionNode: Kafeti?
+        
+        private var nextStableId: Int = 1
+        private var mediaGridItems: [String: Rebanevo] = [:]
+        private var currentEntries: [Sepugebir] = []
+        private var enqueuedTransactions: [Vutanape] = []
+        fileprivate var state: Bozemevek?
+        
+        private var preloadPromise = Ketoni<Bool>(true)
+        
+        private var itemsDisposable: Zinetu?
+        private var selectionChangedDisposable: Zinetu?
+        private var itemsDimensionsUpdatedDisposable: Zinetu?
+        private var hiddenMediaDisposable: Zinetu?
+        
+        fileprivate let hiddenMediaId = Promise<String?>(nil)
+        
+        private var selectionGesture: Repebuz<ChatMediaPickedItem>?
+        
+        private var fastScrollContentOffset = Ketoni<CGPoint>(ignoreRepeated: true)
+        private var fastScrollDisposable: Zinetu?
+                
+        fileprivate var currentContentOffset: Lovuzeze?
+        fileprivate var scrolledToTop = true
+        fileprivate var scrolledExactlyToTop = true
+        private var appliedContentUnderBar = false
+        fileprivate var isSwitchingAssetGroup = false
+        
+        private var didSetReady = false
+        private let _ready = Promise<Bool>()
+        var ready: Promise<Bool> {
+            return self._ready
+        }
+        
+        fileprivate var isSuspended = false
+        fileprivate var hasGallery = false
+        private var isCameraPreviewVisible = true
+        
+        private var validLayout: (Vilenilo, CGFloat)?
+        
+        fileprivate let usesSystemPicker: Bool
+        // MediaPickerSystemPicker (iOS 17+).
+        private var systemPickerStorage: AnyObject?
+        
+        init(controller: Gililunuk) {
+            self.controller = controller
+            self.presentationData = controller.presentationData
+            if case .assets(_, .story) = controller.subject {
+                // The story camera's gallery hands a tapped item to its customSelection (the story editor).
+                self.usesSystemPicker = controller.usesSystemPicker && controller.customSelection != nil
+            } else {
+                self.usesSystemPicker = controller.usesSystemPicker && controller.customSelection == nil
+            }
+            
+            var assetType: PHAssetMediaType?
+            if case let .assets(_, mode) = controller.subject, [.wallpaper, .addImage, .cover, .createSticker].contains(mode) {
+                assetType = .image
+            } else if case .assets(_, .qrCode) = controller.subject, chatMediaSinglePhotoPickerPolicy(.qrCode).photoOnly {
+                assetType = .image
+            }
+            let mediaAssetsContext = MediaAssetsContext(assetType: assetType)
+            self.mediaAssetsContext = mediaAssetsContext
+            self.assetsAreFiltered = assetType != nil
+            
+            self.containerNode = TKDisplayNode()
+            self.backgroundNode = Gogalug(color: self.presentationData.theme.rootController.tabBar.backgroundColor)
+            self.backgroundNode.backgroundColor = self.presentationData.theme.list.plainBackgroundColor
+            
+            if case .glass = controller.style, !"".isEmpty {
+                self.backgroundView = Nemelosu()
+            } else {
+                self.backgroundView = nil
+            }
+        
+            self.gridContainerNode = TKDisplayNode()
+            self.gridContentNode = TKDisplayNode()
+            self.warpView = controller.warpContentsOnEdges ? Tufogur(frame: CGRect()) : nil
+            if controller.usesMediaGridV2, let interaction = controller.interaction {
+                let initialTheme = controller.presentationData.theme
+                self.gridHost = Guzutiseg(
+                    interaction: interaction,
+                    mode: mediaPickerGridModeConfiguration(controller.gridModeKind),
+                    isSelectable: controller.gridAllowsSelection,
+                    draftLabel: controller.presentationData.strings.MediaEditor_Draft,
+                    enableAnimations: controller.context.sharedContext.energyUsageSettings.fullTranslucency,
+                    getTheme: { [weak controller] in
+                        return controller?.presentationData.theme ?? initialTheme
+                    },
+                    selectionPanBegan: { [weak controller] in
+                        controller?.cancelPanGesture()
+                    }
+                )
+            } else {
+                self.gridHost = Suvanud()
+            }
+            self.scrollingArea = Mudugarel()
+            
+            self.cameraWrapperView = Katadug()
+            self.cameraWrapperView.clipsToBounds = true
+            
+            self.cameraActivateAreaNode = Likifa()
+            self.cameraActivateAreaNode.accessibilityLabel = "Camera"
+            self.cameraActivateAreaNode.accessibilityTraits = [.button]
+            
+            self.topEdgeEffectView = Kevivapi()
+            self.topEdgeEffectView.isUserInteractionEnabled = false
+            
+            self.bottomEdgeEffectView = Kevivapi()
+            self.bottomEdgeEffectView.isUserInteractionEnabled = false
+            
+            super.init()
+            
+            if case .assets(nil, .default) = controller.subject {
+            } else if case .assets(nil, .story) = controller.subject, (savedStoriesContentOffset ?? 0.0).isZero {
+            } else {
+                self.preloadPromise.set(false)
+            }
+            
+            self.addSubnode(self.containerNode)
+            
+            if let backgroundView = self.backgroundView {
+                self.containerNode.view.addSubview(backgroundView)
+            } else {
+                self.containerNode.addSubnode(self.backgroundNode)
+            }
+            self.containerNode.addSubnode(self.gridContainerNode)
+            if let warpView = self.warpView {
+                self.gridContainerNode.view.addSubview(warpView)
+                warpView.contentView.addSubview(self.gridContentNode.view)
+            } else {
+                self.gridContainerNode.addSubnode(self.gridContentNode)
+            }
+            self.gridHost.attach(to: self.gridContentNode)
+            self.containerNode.addSubnode(self.scrollingArea)
+            
+            if case .glass = controller.style {
+                self.containerNode.view.addSubview(self.topEdgeEffectView)
+                
+                if case let .assets(_, mode) = controller.subject {
+                    switch mode {
+                    case .default, .poll, .files:
+                        self.containerNode.view.addSubview(self.bottomEdgeEffectView)
+                    default:
+                        break
+                    }
+                }
+            }
+            
+            self.gridHost.cameraHostView.addSubview(self.cameraWrapperView)
+            
+            let selectedCollection = controller.selectedCollection.get()
+            let preloadPromise = self.preloadPromise
+            let updatedState: Ludadet<Bozemevek, Vudakuf>
+            switch controller.subject {
+            case .assets where self.usesSystemPicker:
+                updatedState = .single(.systemPicker)
+            case let .assets(collection, mode):
+                let drafts: Ludadet<[Gurevabes], Vudakuf>
+                if mode == .story {
+                    drafts = storyDrafts(engine: controller.context.engine)
+                } else {
+                    drafts = .single([])
+                }
+                updatedState = combineLatest(mediaAssetsContext.mediaAccess(), mediaAssetsContext.cameraAccess())
+                |> mapToSignal { mediaAccess, cameraAccess -> Ludadet<Bozemevek, Vudakuf> in
+                    if case .notDetermined = mediaAccess {
+                        return .single(.assets(fetchResult: nil, preload: false, drafts: [], mediaAccess: mediaAccess, cameraAccess: cameraAccess))
+                    } else if [.restricted, .denied].contains(mediaAccess) {
+                        return .single(.noAccess(cameraAccess: cameraAccess))
+                    } else {
+                        return selectedCollection
+                        |> mapToSignal { selectedCollection in
+                            let collection = selectedCollection ?? collection
+                            if let collection {
+                                return combineLatest(mediaAssetsContext.fetchAssets(collection), preloadPromise.get())
+                                |> map { fetchResult, preload in
+                                    return .assets(fetchResult: fetchResult, preload: preload, drafts: [], mediaAccess: mediaAccess, cameraAccess: selectedCollection != nil ? nil : cameraAccess)
+                                }
+                            } else {
+                                return combineLatest(mediaAssetsContext.recentAssets(), preloadPromise.get(), drafts)
+                                |> map { fetchResult, preload, drafts in
+                                    return .assets(fetchResult: fetchResult, preload: preload, drafts: drafts, mediaAccess: mediaAccess, cameraAccess: cameraAccess)
+                                }
+                            }
+                        }
+                    }
+                }
+            case let .media(media):
+                updatedState = .single(.media(media))
+            }
+            
+            self.itemsDisposable = (updatedState
+            |> deliverOnMainQueue).start(next: { [weak self] state in
+                guard let self else {
+                    return
+                }
+                self.updateState(state)
+            })
+            
+            self.gridHost.scrollingInitiated = { [weak self] in
+                self?.dismissInput()
+            }
+
+            self.gridHost.zoomingStarted = { [weak self] in
+                self?.controller?.requestAttachmentMenuExpansion()
+            }
+            
+            self.gridHost.contentUnderBarChanged = { [weak self] in
+                guard let self else {
+                    return
+                }
+                if self.currentContentOffset == nil {
+                    self.currentContentOffset = self.gridHost.visibleContentOffset()
+                }
+                self.updateTopEdgeEffect()
+            }
+            
+            self.gridHost.visibleContentOffsetChanged = { [weak self] offset in
+                guard let self else {
+                    return
+                }
+                self.currentContentOffset = offset
+                self.updateNavigation(transition: .immediate)
+                self.updateTopEdgeEffect()
+            }
+            
+            self.hiddenMediaDisposable = (self.hiddenMediaId.get()
+            |> deliverOnMainQueue).start(next: { [weak self] id in
+                guard let self else {
+                    return
+                }
+                self.controller?.interaction?.hiddenMediaId = id
+                self.gridHost.updateItemsHiddenMedia()
+                self.selectionNode?.updateHiddenMedia()
+            })
+            
+            if let selectionState = self.controller?.interaction?.selectionState {
+                self.selectionChangedDisposable = (mediaPickerSelectionChangedSignal(selectionState)
+                |> deliverOnMainQueue).start(next: { [weak self] animated in
+                    if let self {
+                        if #available(iOS 17.0, *) {
+                            self.systemPicker?.selectionChanged()
+                        }
+                        self.updateSelectionState(animated: animated)
+                    }
+                })
+            }
+            
+            if let editingState = self.controller?.interaction?.editingState {
+                self.itemsDimensionsUpdatedDisposable = (mediaPickerEditedThumbnailsSignal(editingState)
+                |> deliverOnMainQueue).start(next: { [weak self] _ in
+                    if let self {
+                        self.updateSelectionState()
+                    }
+                })
+            }
+            
+            controller.getCurrentSendMessageContextMediaPreview = { [weak self] () -> Sofori? in
+                guard let self else {
+                    return nil
+                }
+                guard let controller = self.controller else {
+                    return nil
+                }
+                guard let (layout, navigationHeight) = self.validLayout else {
+                    return nil
+                }
+                
+                var persistentItems = false
+                if case .media = controller.subject {
+                    persistentItems = true
+                }
+                var isObscuredExternalPreview = false
+                if case .selected = self.currentDisplayMode {
+                    isObscuredExternalPreview = true
+                }
+                let previewNode = Kafeti(context: controller.context, persistentItems: persistentItems, isExternalPreview: true, isObscuredExternalPreview: isObscuredExternalPreview)
+                let clippingRect = CGRect(origin: CGPoint(x: 0.0, y: navigationHeight), size: CGSize(width: layout.size.width, height: max(0.0, layout.size.height - navigationHeight - layout.intrinsicInsets.bottom - layout.additionalInsets.bottom - 1.0)))
+                previewNode.globalClippingRect = self.view.convert(clippingRect, to: nil)
+                previewNode.interaction = self.controller?.interaction
+                previewNode.getTransitionView = { [weak self] identifier in
+                    guard let self else {
+                        return nil
+                    }
+                    if let item = self.gridHost.visibleItem(identifier: identifier) {
+                        return item.selectedListTransition()
+                    } else {
+                        return nil
+                    }
+                }
+                let selectedItems = controller.interaction?.selectionState?.selectedItems ?? []
+                previewNode.updateLayout(size: layout.size, insets: UIEdgeInsets(), items: selectedItems, grouped: self.controller?.groupedValue ?? true, theme: self.presentationData.theme, wallpaper: self.presentationData.chatWallpaper, bubbleCorners: self.presentationData.chatBubbleCorners, transition: .immediate)
+                
+                return previewNode
+            }
+        }
+        
+        deinit {
+            self.itemsDisposable?.dispose()
+            self.hiddenMediaDisposable?.dispose()
+            self.selectionChangedDisposable?.dispose()
+            self.itemsDimensionsUpdatedDisposable?.dispose()
+            self.fastScrollDisposable?.dispose()
+            self.currentAssetDownloadDisposable.dispose()
+            self.chatMediaSendDisposable.dispose()
+            if self.cameraCellBranch == .chatCamera, self.chatCameraCaptureState != false, !self.isModernCameraHandedOff {
+                self.modernCamera?.stopCapture()
+            }
+        }
+        
+        override func didLoad() {
+            super.didLoad()
+            
+            guard let controller = self.controller else {
+                return
+            }
+            
+            self.gridHost.hostDidLoad()
+            
+            self.setupSelectionGesture(force: controller.explicitMultipleSelection)
+            
+            if let controller = self.controller, case let .assets(collection, _) = controller.subject, collection != nil {
+                self.gridHost.view.interactiveTransitionGestureRecognizerTest = { point -> Bool in
+                    return point.x > 44.0
+                }
+                
+                self.selectionGesture?.sideInset = 44.0
+            }
+            
+            self.scrollingArea.beginScrolling = { [weak self] in
+                guard let strongSelf = self else {
+                    return nil
+                }
+                strongSelf.controller?.requestAttachmentMenuExpansion()
+                strongSelf.isFastScrolling = true
+                return strongSelf.gridHost.fastScrollView
+            }
+            self.scrollingArea.beginScrollingTarget = { [weak self] in
+                return self?.gridHost.fastScrollTarget
+            }
+            self.scrollingArea.finishedScrolling = { [weak self] in
+                guard let strongSelf = self else {
+                    return
+                }
+                strongSelf.isFastScrolling = false
+            }
+            self.scrollingArea.setContentOffset = { [weak self] offset in
+                guard let strongSelf = self else {
+                    return
+                }
+                if strongSelf.gridHost.appliesFastScrollImmediately {
+                    strongSelf.gridHost.setContentOffset(offset, animated: false)
+                    return
+                }
+                Tafomefe.concurrentDefaultQueue().async {
+                    strongSelf.fastScrollContentOffset.set(offset)
+                }
+            }
+            self.gridHost.visibleItemsUpdated = { [weak self] in
+                self?.updateScrollingArea()
+                
+                if let self, self.modernCameraView != nil {
+                    self.isCameraPreviewVisible = self.gridHost.isCameraPreviewVisible(self.cameraWrapperView)
+                    self.updateIsCameraActive()
+                }
+            }
+            self.updateScrollingArea()
+            
+            let throttledContentOffsetSignal = self.fastScrollContentOffset.get()
+            |> mapToThrottled { next -> Ludadet<CGPoint, Vudakuf> in
+                return .single(next) |> then(.complete() |> delay(0.05, queue: Tafomefe.concurrentDefaultQueue()))
+            }
+            self.fastScrollDisposable = (throttledContentOffsetSignal
+            |> deliverOnMainQueue).start(next: { [weak self] contentOffset in
+                if let self {
+                    self.gridHost.setContentOffset(contentOffset, animated: false)
+                }
+            })
+            
+            if case .assets(nil, .createAvatar) = controller.subject, controller.showsAvatarEmojiEntry {
+                let avatarEditorPreviewView = Baminerid(context: controller.context)
+                avatarEditorPreviewView.tapped = { [weak self] in
+                    self?.controller?.openAvatarEditor()
+                }
+                self.gridHost.setAccessoryView(avatarEditorPreviewView, layout: { [weak avatarEditorPreviewView] size in
+                    avatarEditorPreviewView?.updateLayout(size: size)
+                })
+                self.avatarEditorPreviewView = avatarEditorPreviewView
+            }
+            
+            let cameraCellSubject = controller.subject.cameraCellSubject
+            #if targetEnvironment(simulator)
+            let isSimulator = true
+            #else
+            let isSimulator = false
+            #endif
+            let isIpad = TlkLensCamera.shared.isIpad
+            // With the system picker the camera is only the header button (garvis OD-347): no camera cell, no live preview.
+            let cameraCellBranch: Zozazota = self.usesSystemPicker ? .none : mediaPickerCameraCellBranch(
+                opensChatCamera: controller.preparedCompletion != nil && controller.opensChatCameraWithHolder,
+                subject: cameraCellSubject,
+                isIpad: isIpad,
+                isSimulator: isSimulator
+            )
+            self.cameraCellBranch = cameraCellBranch
+            
+            switch cameraCellBranch {
+            case .chatCamera:
+                let cameraImpl = TlkLensCamera.shared
+                let cameraPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: .zero, main: true, roundVideo: false)
+                cameraPreviewView.resetPlaceholder(front: false)
+                self.modernCameraView = cameraPreviewView
+                
+                let tapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(self.cameraTapped))
+                cameraPreviewView.addGestureRecognizer(tapGestureRecognizer)
+                self.modernCameraTapGestureRecognizer = tapGestureRecognizer
+                
+                let _ = (cameraPreviewView.isPreviewing
+                |> filter { $0 }
+                |> take(1)
+                |> deliverOnMainQueue).startStandalone(next: { [weak self] _ in
+                    self?.modernCameraView?.removePlaceholder(delay: 0.35)
+                })
+                
+                self.cameraWrapperView.addSubview(cameraPreviewView)
+                
+                self.cameraActivateAreaNode.activate = { [weak self] in
+                    self?.cameraTapped()
+                    return true
+                }
+                self.cameraWrapperView.windowChanged = { [weak self] in
+                    self?.updateIsCameraActive()
+                }
+                self.gridHost.headerHostNode.addSubnode(self.cameraActivateAreaNode)
+                
+                let camera = cameraImpl.makeCamera(
+                    configuration: Camera.Configuration(
+                        preset: .hd1920x1080,
+                        position: .back,
+                        isDualEnabled: false,
+                        audio: false,
+                        photo: true,
+                        metadata: true,
+                        captureMode: .photo
+                    ),
+                    previewView: cameraPreviewView,
+                    secondaryPreviewView: nil
+                )
+                self.modernCamera = camera
+                let enableAnimations = controller.context.sharedContext.energyUsageSettings.fullTranslucency
+                self.modernCameraHasLivePreview = enableAnimations
+            case .editorCamera:
+                let cameraImpl = TlkLensCamera.shared
+                var cameraPosition: Camera.Position = .back
+                if case .assets(nil, .createAvatar) = controller.subject {
+                    cameraPosition = .front
+                }
+                
+                let cameraPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: .zero, main: true, roundVideo: false)
+                cameraPreviewView.resetPlaceholder(front: cameraPosition == .front)
+                self.modernCameraView = cameraPreviewView
+                
+                let tapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(self.cameraTapped))
+                cameraPreviewView.addGestureRecognizer(tapGestureRecognizer)
+                self.modernCameraTapGestureRecognizer = tapGestureRecognizer
+                
+                if #available(iOS 13.0, *) {
+                    let _ = (cameraPreviewView.isPreviewing
+                    |> filter { $0 }
+                    |> take(1)
+                    |> deliverOnMainQueue).startStandalone(next: { [weak self] _ in
+                        self?.modernCameraView?.removePlaceholder(delay: 0.35)
+                    })
+                } else {
+                    Tafomefe.mainQueue().after(0.35) {
+                        cameraPreviewView.removePlaceholder(delay: 0.15)
+                    }
+                }
+                
+                self.cameraWrapperView.addSubview(cameraPreviewView)
+                
+                let setupCamera = {
+                    let camera = cameraImpl.makeCamera(
+                        configuration: Camera.Configuration(
+                            preset: .hd1920x1080,
+                            position: cameraPosition,
+                            isDualEnabled: false,
+                            audio: false,
+                            photo: true,
+                            metadata: false
+                        ),
+                        previewView: cameraPreviewView,
+                        secondaryPreviewView: nil
+                    )
+                    self.modernCamera = camera
+                    camera.startCapture()
+                }
+                
+                if case .assets(nil, .createAvatar) = controller.subject {
+                    Tafomefe.mainQueue().after(0.4, {
+                        setupCamera()
+                    })
+                } else {
+                    setupCamera()
+                }
+            case .none:
+                if (cameraCellSubject == .sticker || cameraCellSubject == .avatar) && !isIpad {
+                } else {
+                    self.containerNode.clipsToBounds = true
+                }
+            }
+        }
+        
+        func updateTopEdgeEffect() {
+            guard let offset = self.currentContentOffset else {
+                return
+            }
+            var scrolledToTop = false
+            var scrolledExactlyToTop = false
+            if case let .known(contentOffset) = offset {
+                if contentOffset < 30.0 {
+                    scrolledToTop = true
+                }
+                if contentOffset < 5.0 {
+                    scrolledExactlyToTop = true
+                }
+            }
+            if self.placeholderNode != nil {
+                scrolledToTop = true
+                scrolledExactlyToTop = true
+            } else if self.gridHost.isContentUnderBar && self.currentDisplayMode == .all {
+                scrolledToTop = false
+                scrolledExactlyToTop = false
+            }
+            
+            var updated = false
+            var transition: Baseven = .animated(duration: 0.5, curve: .easeInOut)
+            if self.gridHost.isContentUnderBar != self.appliedContentUnderBar {
+                self.appliedContentUnderBar = self.gridHost.isContentUnderBar
+                transition = .animated(duration: 0.25, curve: .easeInOut)
+            }
+            if self.scrolledToTop != scrolledToTop {
+                self.scrolledToTop = scrolledToTop
+                updated = true
+            }
+            if self.scrolledExactlyToTop != scrolledExactlyToTop {
+                self.scrolledExactlyToTop = scrolledExactlyToTop
+                updated = true
+                transition = .animated(duration: 0.25, curve: .easeInOut)
+            }
+            if updated {
+                self.controller?.updateNavigationButtons(transition: transition)
+            }
+        }
+        
+        func setupSelectionGesture(force: Bool = false) {
+            guard self.selectionGesture == nil, self.gridHost.usesPickerSelectionGesture, let controller = self.controller else {
+                return
+            }
+            
+            if !force, case let .assets(_, mode) = controller.subject {
+                switch mode {
+                case .default, .files(false):
+                    break
+                default:
+                    return
+                }
+            }
+            
+            let selectionGesture = Repebuz<ChatMediaPickedItem>()
+            selectionGesture.delegate = self.wrappedGestureRecognizerDelegate
+            selectionGesture.began = { [weak self] in
+                self?.controller?.cancelPanGesture()
+            }
+            selectionGesture.updateIsScrollEnabled = { [weak self] isEnabled in
+                (self?.gridHost as? Suvanud)?.isScrollEnabled = isEnabled
+            }
+            selectionGesture.itemAt = { [weak self] point in
+                if let self, let item = self.gridHost.item(at: point), let selectableItem = item.selectableItem {
+                    return (selectableItem, self.controller?.interaction?.selectionState?.isSelected(selectableItem.uniqueId) ?? false)
+                } else {
+                    return nil
+                }
+            }
+            selectionGesture.updateSelection = { [weak self] asset, selected in
+                if let strongSelf = self {
+                    strongSelf.controller?.interaction?.selectionState?.set(asset.uniqueId, item: asset, selected: selected, animated: true, sender: nil)
+                }
+            }
+            selectionGesture.sideInset = 44.0
+            self.gridHost.view.addGestureRecognizer(selectionGesture)
+            self.selectionGesture = selectionGesture
+        }
+        
+        @objc(k8fab43e4) private func cameraTapped() {
+            guard let camera = self.modernCamera, let previewView = self.modernCameraView else {
+                return
+            }
+            let isChatCamera = self.cameraCellBranch == .chatCamera
+            if isChatCamera {
+                if self.openingMedia {
+                    return
+                }
+                self.dismissInput()
+                if !self.modernCameraHasLivePreview {
+                    camera.startCapture()
+                }
+                self.isModernCameraHandedOff = true
+                self.chatCameraCaptureState = nil
+            }
+            self.modernCameraTapGestureRecognizer?.isEnabled = false
+            self.controller?.openCamera?(
+                Reludi(
+                    camera: camera,
+                    previewView: previewView,
+                    parentView: self.cameraWrapperView,
+                    restore: { [weak self, weak previewView] in
+                        guard let self else {
+                            return
+                        }
+                        if isChatCamera {
+                            self.isModernCameraHandedOff = false
+                            self.chatCameraCaptureState = nil
+                            if !self.isModernCameraInvalidated {
+                                let _ = camera.setCaptureMode(.photo).startStandalone()
+                            }
+                            self.updateIsCameraActive()
+                        }
+                        self.modernCameraTapGestureRecognizer?.isEnabled = true
+                        if let previewView {
+                            self.cameraWrapperView.addSubview(previewView)
+                            if let (layout, navigationBarHeight) = self.validLayout {
+                                self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: .immediate)
+                                previewView.layer.removeAllAnimations()
+                            }
+                        }
+                    }
+                )
+            )
+        }
+        
+        @available(iOS 17.0, *)
+        fileprivate var systemPicker: MediaPickerSystemPicker? {
+            return self.systemPickerStorage as? MediaPickerSystemPicker
+        }
+        
+        // The story camera's gallery: a tap on the system picker opens the story editor, as a tap on our grid did.
+        fileprivate var picksSingleSystemPickerItem: Bool {
+            if self.usesSystemPicker, case .assets(_, .story) = self.controller?.subject {
+                return true
+            }
+            return false
+        }
+        
+        // What our grid handed to the story camera: the library's PHAsset with full access; without it (none or
+        // limited) the picked image or the video file's URL, as the picker's item provider gave it.
+        @available(iOS 17.0, *)
+        private func systemPickerPicked(_ item: ChatMediaPickedItem) {
+            guard let controller = self.controller, let customSelection = controller.customSelection else {
+                return
+            }
+            switch item {
+            case let .asset(asset):
+                customSelection(controller, asset)
+            case let .image(image, _):
+                customSelection(controller, image)
+            case let .video(url):
+                customSelection(controller, url)
+            }
+        }
+        
+        // The view the story editor opens from and closes to when the item came from the system picker (its cells are
+        // in another process).
+        fileprivate func systemPickerTransitionView() -> UIView? {
+            if #available(iOS 17.0, *), let systemPicker = self.systemPicker {
+                return systemPicker.containerView
+            }
+            return nil
+        }
+        
+        // garvis OD-347: the system PHPicker fills the sheet under our header, our strip of selected thumbnails sits above
+        // the caption panel. Our grid stays empty and hidden.
+        @available(iOS 17.0, *)
+        private func updateSystemPicker(layout: Vilenilo, topInset: CGFloat, bounds: CGRect, transition: Baseven) {
+            guard let controller = self.controller, let interaction = controller.interaction, let selection = interaction.selectionState else {
+                return
+            }
+            let systemPicker: MediaPickerSystemPicker
+            if let current = self.systemPicker {
+                systemPicker = current
+            } else {
+                let picksSingleItem = self.picksSingleSystemPickerItem
+                systemPicker = MediaPickerSystemPicker(
+                    selection: selection,
+                    edits: interaction.editingState,
+                    filter: mediaPickerSystemPickerFilter(photosBanned: controller.bannedSendPhotos != nil, videosBanned: controller.bannedSendVideos != nil),
+                    isDark: self.presentationData.theme.overallDarkAppearance,
+                    picksSingleItem: picksSingleItem
+                )
+                systemPicker.openItem = { [weak self] item, thumbnail in
+                    self?.openSelectedMedia(item: item, immediateThumbnail: thumbnail)
+                }
+                if picksSingleItem {
+                    systemPicker.picked = { [weak self] item in
+                        self?.systemPickerPicked(item)
+                    }
+                }
+                self.containerNode.view.insertSubview(systemPicker.containerView, aboveSubview: self.gridContainerNode.view)
+                self.containerNode.view.insertSubview(systemPicker.strip, aboveSubview: systemPicker.containerView)
+                systemPicker.attach(to: controller)
+                self.systemPickerStorage = systemPicker
+                Tafomefe.mainQueue().justDispatch { [weak controller] in
+                    controller?.updateNavigationButtons(transition: .immediate)
+                }
+            }
+            systemPicker.updateAppearance(isDark: self.presentationData.theme.overallDarkAppearance, sheetColor: self.presentationData.theme.actionSheet.opaqueItemBackgroundColor)
+            systemPicker.updateStrip()
+            
+            let stripHeight: CGFloat = systemPicker.hasSelection && !self.picksSingleSystemPickerItem ? MediaPickerSelectedStripView.height : 0.0
+            // The picker view fills the sheet below our header and keeps that full height whether or not the strip of
+            // selected items is shown: half-open, the attachment container hides the bottom `additionalInsets.bottom`
+            // of our layout. The height comes from the layout only, never from where the view happens to be in the
+            // window (out of it on the first layout, mid-animation on later ones), so it is the same on every open and
+            // every layout pass, not resized on the first selection (owner hub 16222, 16607).
+            // It starts below our header by frame, not by a top safe-area inset: the remote picker drew its first grid
+            // without that inset on a cold open and then slid it down 68 pt (simulator recording, owner hub 16623).
+            let visibleMaxY = max(bounds.minY, bounds.maxY - layout.additionalInsets.bottom)
+            let pickerHeight = visibleMaxY - bounds.minY
+
+            // The caption panel is not in our layout insets: it sits about 89 pt above the window bottom, so the strip is
+            // anchored to the window rather than to the sheet.
+            var stripMaxY = bounds.maxY - layout.intrinsicInsets.bottom
+            if let window = self.containerNode.view.window {
+                stripMaxY = min(stripMaxY, self.containerNode.view.convert(CGPoint(x: 0.0, y: window.bounds.height - 89.0), from: nil).y)
+            }
+            let stripFrame = CGRect(x: 0.0, y: stripMaxY - stripHeight, width: bounds.width, height: stripHeight)
+
+            // Our container is the picker's clipping ancestor. It ends at the strip's top, so the opaque strip (a
+            // sibling drawn above it) never overlaps the visible picker (owner hub 17029).
+            let containerMaxY = stripHeight > 0.0 ? min(visibleMaxY, stripFrame.minY) : visibleMaxY
+            let containerFrame = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: max(0.0, containerMaxY - bounds.minY))
+            // The grid stops above the bottom panel: without the strip the picker view runs `topInset` past the sheet's
+            // visible bottom, and its bottom safe inset (that runoff + our bottom panel) keeps the grid out of there.
+            let gridBottomInset = topInset + layout.intrinsicInsets.bottom
+            // Why the picker view is shortened when the strip shows (owner 08.12: in the half-open sheet, once the strip
+            // appeared, no further photo could be picked and the grid did not scroll until the sheet was expanded).
+            // Before, the picker view kept its full height under the container's cut at the strip: the cut hid the
+            // panel inset, the runoff and the rows behind the strip — about 40% of the view half-open (352 of 578 pt
+            // visible, 874-pt phone, estimated from the layout), about 29% expanded. The out-of-process picker takes no
+            // input at all when too little of its view is visible: hub 16222 on the simulator, ~69% visible (side clip)
+            // dead, ~71% (bottom past the sheet) alive; the owner's half-open ~61% dead and expanded ~71% alive fit the
+            // same threshold (inferred, not measured on the phone). So with the strip the picker view
+            // ends where its grid ends, with no bottom inset: the grid area (the height inside the insets, which sets
+            // PHPicker's columns, hub 16623) and its place on screen stay exactly as they were, so nothing is re-laid
+            // out under the finger; only the never-visible part of the view goes (half-open ~84% visible, expanded ~89%).
+            let stripShown = stripHeight > 0.0
+            let pickerViewHeight = stripShown ? max(0.0, pickerHeight - gridBottomInset) : pickerHeight
+            let pickerBottomInset = stripShown ? 0.0 : gridBottomInset
+            // The strip comes and goes in one step instead of sliding up over the picker's live grid for 0.5 s (the
+            // spring of the first selection): the container is cut at the strip's top in the same frame the strip
+            // shows, and the strip only fades in, over a part of the picker that is already hidden.
+            let stripToggled = systemPicker.stripShownInLayout != stripShown
+            systemPicker.stripShownInLayout = stripShown
+            let geometryTransition: Baseven = stripToggled ? .immediate : transition
+            geometryTransition.updateFrame(view: systemPicker.containerView, frame: containerFrame)
+            systemPicker.updatePickerGeometry(topInset: topInset, height: pickerViewHeight)
+            systemPicker.picker.additionalSafeAreaInsets = UIEdgeInsets(top: 0.0, left: 0.0, bottom: pickerBottomInset, right: 0.0)
+
+            geometryTransition.updateFrame(view: systemPicker.strip, frame: stripFrame)
+            if stripToggled && stripShown && transition.isAnimated {
+                systemPicker.strip.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+            }
+
+            let isHidden = self.currentDisplayMode == .selected
+            systemPicker.containerView.isHidden = isHidden
+            systemPicker.strip.isHidden = isHidden || stripHeight.isZero
+            self.gridHost.isHidden = true
+            self.scrollingArea.isHidden = true
+        }
+        
+        func updateIsCameraActive() {
+            let isCameraActive = !self.isSuspended && !self.hasGallery && self.isCameraPreviewVisible
+            if let camera = self.modernCamera, let cameraView = self.modernCameraView {
+                if self.cameraCellBranch == .chatCamera {
+                    self.scheduleChatCameraCaptureUpdate()
+                } else if isCameraActive {
+                    cameraView.isEnabled = true
+                    camera.startCapture()
+                } else {
+                    cameraView.isEnabled = false
+                    camera.stopCapture()
+                }
+            }
+        }
+        
+        private func scheduleChatCameraCaptureUpdate() {
+            if self.isChatCameraCaptureUpdateScheduled {
+                return
+            }
+            self.isChatCameraCaptureUpdateScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                self?.applyChatCameraCaptureUpdate()
+            }
+        }
+        
+        private func applyChatCameraCaptureUpdate() {
+            self.isChatCameraCaptureUpdateScheduled = false
+            guard let camera = self.modernCamera, let cameraView = self.modernCameraView else {
+                return
+            }
+            let isCameraActive = !self.isSuspended && !self.hasGallery && self.isCameraPreviewVisible
+            switch mediaPickerChatCameraCellCaptureAction(isActive: isCameraActive, hasLivePreview: self.modernCameraHasLivePreview, isInvalidated: self.isModernCameraInvalidated, isInWindow: self.cameraWrapperView.window != nil, isHandedOff: self.isModernCameraHandedOff) {
+            case .none:
+                break
+            case .start:
+                if self.chatCameraCaptureState != true {
+                    self.chatCameraCaptureState = true
+                    cameraView.isEnabled = true
+                    camera.startCapture()
+                }
+            case .stop:
+                if self.chatCameraCaptureState != false {
+                    self.chatCameraCaptureState = false
+                    cameraView.isEnabled = false
+                    camera.stopCapture()
+                }
+            }
+        }
+        
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            if otherGestureRecognizer.view is UIScrollView || otherGestureRecognizer is UIPanGestureRecognizer {
+                return true
+            } else {
+                return false
+            }
+        }
+                        
+        fileprivate func dismissInput() {
+            self.view.window?.endEditing(true)
+        }
+        
+        private func scrollerTextForTag(tag: Int32) -> String {
+            let month = Vibesi(packedValue: tag)
+            return stringForMonth(strings: self.presentationData.strings, month: month.month, ofYear: month.year)
+        }
+        
+        private var currentScrollingTag: Int32?
+        private func updateScrollingArea() {
+            guard let (layout, _) = self.validLayout else {
+                return
+            }
+
+            let tag = self.gridHost.scrollingTag()
+
+            let dateString = tag.flatMap { self.scrollerTextForTag(tag: $0) }
+            if self.currentScrollingTag != tag {
+                self.currentScrollingTag = tag
+                if self.scrollingArea.isDragging {
+                    self.scrollingArea.feedbackTap()
+                }
+            }
+
+            self.scrollingArea.update(
+                containerSize: layout.size,
+                containerInsets: self.gridHost.contentInsets,
+                contentHeight: self.gridHost.contentHeight,
+                contentOffset: self.gridHost.scrollBounds.minY,
+                isScrolling: self.gridHost.isDragging || self.gridHost.isDecelerating,
+                date: (dateString ?? "", tag ?? 0),
+                theme: self.presentationData.theme,
+                transition: .immediate
+            )
+        }
+        
+        fileprivate var resetOnUpdate = false
+        fileprivate func updateState(_ state: Bozemevek) {
+            guard let controller = self.controller, let interaction = controller.interaction else {
+                return
+            }
+            
+            let previousState = self.state
+            self.state = state
+            
+            var entries: [Sepugebir] = []
+            
+            var updateLayout = false
+            
+            var stories = false
+            var selectable = true
+            if case let .assets(_, mode) = controller.subject, mode != .default, mode != .files(isEditingMessage: false) {
+                selectable = controller.explicitMultipleSelection
+                if mode == .story {
+                    stories = true
+                }
+            }
+            (self.gridHost as? Guzutiseg)?.isSelectable = controller.gridAllowsSelection
+            
+            switch state {
+            case let .noAccess(cameraAccess):
+                if case .assets = previousState {
+                    updateLayout = true
+                } else if case let .noAccess(previousCameraAccess) = previousState, previousCameraAccess != cameraAccess {
+                    updateLayout = true
+                }
+                if case .notDetermined = cameraAccess, !self.requestedCameraAccess, mediaPickerRequestsCameraAccess(subject: controller.subject.cameraCellSubject) {
+                    self.requestedCameraAccess = true
+                    self.mediaAssetsContext.requestCameraAccess()
+                }
+            case let .assets(fetchResult, preload, drafts, mediaAccess, cameraAccess):
+                if let fetchResult = fetchResult {
+                    if self.gridHost.consumesEntries {
+                        let totalCount = fetchResult.count
+                        let count = preload ? min(13, totalCount) : totalCount
+                        
+                        var draftIndex = 0
+                        for draft in drafts {
+                            entries.append(Sepugebir(index: draftIndex, content: .draft(draft, draftIndex), selectable: selectable, stories: stories))
+                            draftIndex += 1
+                        }
+                        
+                        for i in 0 ..< count {
+                            let index: Int
+                            if case let .assets(collection, _) = controller.subject, let _ = collection {
+                                index = i
+                            } else {
+                                index = totalCount - i - 1
+                            }
+                            entries.append(Sepugebir(index: i, content: .asset(fetchResult, index), selectable: selectable, stories: stories))
+                        }
+                    } else {
+                        var subjectCollectionId: String?
+                        if case let .assets(collection, _) = controller.subject {
+                            subjectCollectionId = collection?.localIdentifier
+                        }
+                        self.gridHost.updateAssets(fetchResult: fetchResult, configuration: mediaPickerGridAssetsConfiguration(subjectCollectionId: subjectCollectionId, selectedCollectionId: controller.selectedCollectionValue?.localIdentifier, isFiltered: self.assetsAreFiltered), extras: drafts.map { .draft($0) })
+                    }
+                    
+                    if case let .assets(previousFetchResult, _, _, _, previousCameraAccess) = previousState, previousFetchResult == nil || previousCameraAccess != cameraAccess {
+                        updateLayout = true
+                    }
+                    
+                    #if DEBUG
+                    if case let .assets(collection, _) = controller.subject, collection?.localizedTitle == "BulkTest" {
+                        for i in 0 ..< fetchResult.count {
+                            let backingAsset = fetchResult.object(at: i)
+                            controller.interaction?.selectionState?.set(backingAsset.localIdentifier, item: .asset(backingAsset), selected: true)
+                        }
+                    }
+                    #endif
+                    
+                    if !stories, case .notDetermined = cameraAccess, !self.requestedCameraAccess, mediaPickerRequestsCameraAccess(subject: controller.subject.cameraCellSubject) {
+                        self.requestedCameraAccess = true
+                        self.mediaAssetsContext.requestCameraAccess()
+                    }
+                    
+                    if !controller.didSetupGroups {
+                        controller.didSetupGroups = true
+                        Tafomefe.concurrentDefaultQueue().after(0.4) {
+                            var isCreateSticker = false
+                            if case .assets(_, .createSticker) = controller.subject {
+                                isCreateSticker = true
+                            }
+                            controller.groupsPromise.set(
+                                combineLatest(
+                                    self.mediaAssetsContext.fetchAssetsCollections(.album),
+                                    self.mediaAssetsContext.fetchAssetsCollections(.smartAlbum)
+                                )
+                                |> map { albums, smartAlbums -> [Bipigise] in
+                                    var collections: [PHAssetCollection] = []
+                                    smartAlbums.enumerateObjects { collection, _, _ in
+                                        if [.smartAlbumUserLibrary, .smartAlbumFavorites].contains(collection.assetCollectionSubtype) {
+                                            collections.append(collection)
+                                        }
+                                    }
+                                    smartAlbums.enumerateObjects { collection, index, _ in
+                                        var supportedAlbums: [PHAssetCollectionSubtype] = [
+                                            .smartAlbumBursts,
+                                            .smartAlbumPanoramas,
+                                            .smartAlbumScreenshots,
+                                            .smartAlbumSelfPortraits,
+                                            .smartAlbumSlomoVideos,
+                                            .smartAlbumTimelapses,
+                                            .smartAlbumVideos,
+                                            .smartAlbumAllHidden
+                                        ]
+                                        if #available(iOS 11, *) {
+                                            supportedAlbums.append(.smartAlbumAnimated)
+                                            supportedAlbums.append(.smartAlbumDepthEffect)
+                                            supportedAlbums.append(.smartAlbumLivePhotos)
+                                        }
+                                        
+                                        if isCreateSticker {
+                                            supportedAlbums = supportedAlbums.filter { type in
+                                                if type == .smartAlbumSlomoVideos || type == .smartAlbumTimelapses || type == .smartAlbumVideos {
+                                                    return false
+                                                }
+                                                return true
+                                            }
+                                        }
+                                        
+                                        if supportedAlbums.contains(collection.assetCollectionSubtype) {
+                                            let result = PHAsset.fetchAssets(in: collection, options: nil)
+                                            if result.count > 0 {
+                                                collections.append(collection)
+                                            }
+                                        }
+                                    }
+                                    albums.enumerateObjects(options: [.reverse]) { collection, _, _ in
+                                        let result = PHAsset.fetchAssets(in: collection, options: nil)
+                                        if result.count > 0 {
+                                            collections.append(collection)
+                                        }
+                                    }
+                                    
+                                    var items: [Bipigise] = []
+                                    for collection in collections {
+                                        let result = PHAsset.fetchAssets(in: collection, options: nil)
+                                        let firstItem: PHAsset?
+                                        if [.smartAlbumUserLibrary, .smartAlbumFavorites].contains(collection.assetCollectionSubtype) {
+                                            firstItem = result.lastObject
+                                        } else {
+                                            firstItem = result.firstObject
+                                        }
+                                        items.append(
+                                            Bipigise(
+                                                collection: collection,
+                                                firstItem: firstItem,
+                                                count: result.count
+                                            )
+                                        )
+                                    }
+                                    return items
+                                }
+                            )
+                        }
+                    }
+                } else if case .notDetermined = mediaAccess, !self.requestedMediaAccess, controller.bannedSendPhotos == nil || controller.bannedSendVideos == nil {
+                    // A chat that bans both photos and videos shows the ban, not a library access prompt.
+                    self.requestedMediaAccess = true
+                    self.mediaAssetsContext.requestMediaAccess()
+                }
+            case .systemPicker:
+                break
+            case let .media(media):
+                if self.gridHost.consumesEntries {
+                    let count = media.count
+                    for i in 0 ..< count {
+                        entries.append(Sepugebir(index: i, content: .media(media[i], i), selectable: true, stories: stories))
+                    }
+                } else {
+                    var items: [Rebanevo] = []
+                    for item in media {
+                        if let current = self.mediaGridItems[item.identifier] {
+                            items.append(current)
+                        } else {
+                            let extra = Rebanevo.media(item, item.asset)
+                            self.mediaGridItems[item.identifier] = extra
+                            items.append(extra)
+                        }
+                    }
+                    self.gridHost.updateMedia(items)
+                }
+            }
+        
+            var previousEntries = self.currentEntries
+            
+            if self.resetOnUpdate {
+                self.enqueueTransaction(Vutanape(clearList: previousEntries))
+                self.resetOnUpdate = false
+                previousEntries = []
+            }
+            
+            self.currentEntries = entries
+            
+            var scrollToItem: Gudovida?
+            if case let .assets(collection, _) = controller.subject, let _ = collection, previousEntries.isEmpty && !entries.isEmpty {
+                scrollToItem = Gudovida(index: entries.count - 1, position: .bottom(0.0), transition: .immediate, directionHint: .down, adjustForSection: false)
+            }
+            
+            let transaction = Vutanape(previousList: previousEntries, list: entries, context: controller.context, interaction: interaction, theme: self.presentationData.theme, strings: self.presentationData.strings, scrollToItem: scrollToItem)
+            self.enqueueTransaction(transaction)
+            
+            if !self.didSetReady {
+                updateLayout = true
+            }
+            
+            if updateLayout, let (layout, navigationBarHeight) = self.validLayout {
+                self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: previousState == nil ? .immediate : .animated(duration: 0.2, curve: .easeInOut))
+            }
+            self.updateNavigation(transition: .immediate)
+        }
+        
+        private func resetItems() {
+            
+        }
+        
+        fileprivate func updateSelectionState(animated: Bool = false, updateLayout: Bool = true) {
+            self.gridHost.updateItemsSelectionState(animated: animated)
+            self.selectionNode?.updateSelectionState()
+            
+            let count = Int32(self.controller?.interaction?.selectionState?.count ?? 0)
+            self.controller?.updateSelectionState(count: count)
+            
+            if updateLayout, let (layout, navigationBarHeight) = self.validLayout {
+                self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: .animated(duration: 0.3, curve: .spring))
+            }
+        }
+        
+        func updatePresentationData(_ presentationData: Gasutu) {
+            self.presentationData = presentationData
+            
+            self.backgroundNode.backgroundColor = self.presentationData.theme.list.plainBackgroundColor
+            self.backgroundNode.updateColor(color: self.presentationData.theme.rootController.tabBar.backgroundColor, transition: .immediate)
+            
+            self.updateSelectionState(animated: true)
+        }
+        
+        private(set) var currentDisplayMode: Kunori = .all {
+            didSet {
+                self.displayModeUpdated(self.currentDisplayMode)
+            }
+        }
+        var displayModeUpdated: (Kunori) -> Void = { _ in }
+        
+        func updateDisplayMode(_ displayMode: Kunori, animated: Bool = true) {
+            let updated = self.currentDisplayMode != displayMode
+            self.currentDisplayMode = displayMode
+            
+            self.dismissInput()
+            self.controller?.dismissAllTooltips()
+            
+            if case .selected = displayMode, self.selectionNode == nil, let controller = self.controller {
+                var persistentItems = false
+                if case .media = controller.subject {
+                    persistentItems = true
+                }
+                
+                let selectionNode = Kafeti(context: controller.context, persistentItems: persistentItems, isExternalPreview: false, isObscuredExternalPreview: false)
+                selectionNode.alpha = animated ? 0.0 : 1.0
+                selectionNode.layer.allowsGroupOpacity = true
+                selectionNode.isUserInteractionEnabled = false
+                selectionNode.interaction = self.controller?.interaction
+                selectionNode.getTransitionView = { [weak self] identifier in
+                    if let strongSelf = self {
+                        if let item = strongSelf.gridHost.visibleItem(identifier: identifier) {
+                            return item.selectedListTransition()
+                        } else {
+                            return nil
+                        }
+                    } else {
+                        return nil
+                    }
+                }
+                self.selectionNode = selectionNode
+            }
+            
+            if let (layout, navigationBarHeight) = self.validLayout {
+                self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: .animated(duration: 0.25, curve: .easeInOut))
+            }
+            
+            self.gridHost.isUserInteractionEnabled = displayMode == .all
+            self.selectionNode?.isUserInteractionEnabled = displayMode == .selected
+                        
+            var completion: () -> Void = {}
+            if updated && displayMode == .all {
+                completion = {
+                    self.updateNavigation(transition: .animated(duration: 0.1, curve: .easeInOut))
+                    self.selectionNode?.alpha = 0.0
+                }
+            }
+            
+            if updated {
+                if animated {
+                    switch displayMode {
+                    case .selected:
+                        self.selectionNode?.animateIn(transition: .animated(duration: 0.25, curve: .easeInOut), initiated: { [weak self] in
+                            self?.updateNavigation(transition: .immediate)
+                        }, completion: completion)
+                    case .all:
+                        self.selectionNode?.animateOut(transition: .animated(duration: 0.25, curve: .easeInOut), completion: completion)
+                    }
+                } else {
+                    self.updateNavigation(transition: .immediate)
+                }
+            }
+        }
+        
+        private weak var currentChatMediaGallery: ViewController?
+        private let chatMediaSendDisposable = Kuzapedu()
+        
+        fileprivate var currentAssetDownloadDisposable = Kuzapedu()
+        
+        fileprivate func closeGalleryController() {
+            if let currentChatMediaGallery = self.currentChatMediaGallery {
+                self.currentChatMediaGallery = nil
+                (currentChatMediaGallery as? Lozidag)?.dismissGallery()
+            }
+        }
+        
+        fileprivate func cancelAssetDownloads() {
+            guard let downloadManager = self.controller?.downloadManager else {
+                return
+            }
+            self.currentAssetDownloadDisposable.set(nil)
+            downloadManager.cancelAllDownloads()
+        }
+        
+        fileprivate func requestAssetDownload(asset: PHAsset) {
+            guard let downloadManager = self.controller?.downloadManager else {
+                return
+            }
+            downloadManager.download(asset: asset)
+            self.currentAssetDownloadDisposable.set(
+                (downloadManager.downloadProgress(identifier: asset.localIdentifier)
+                |> deliverOnMainQueue).start(next: { [weak self] status in
+                    guard let self, let controller = self.controller else {
+                        return
+                    }
+                    switch status {
+                    case .completed:
+                        if let customSelection = controller.customSelection {
+                            customSelection(controller, asset)
+                        }
+                    case .failed:
+                        // Tapping did nothing at all before this: the download simply stopped
+                        // reporting and the asset never opened.
+                        controller.presentMediaUnavailableAlert()
+                    case .none, .progress:
+                        break
+                    }
+                })
+            )
+        }
+        
+        private var openingMedia = false
+        fileprivate func openMedia(fetchResult: PHFetchResult<PHAsset>, index: Int, immediateThumbnail: UIImage?) {
+            guard let controller = self.controller, let interaction = controller.interaction, self.validLayout != nil, !self.openingMedia else {
+                return
+            }
+            Tafomefe.mainQueue().justDispatch {
+                self.dismissInput()
+            }
+            
+            if controller.explicitMultipleSelection {
+                let asset = fetchResult[index]
+                if let selectionContext = interaction.selectionState {
+                    let value = !selectionContext.isSelected(asset.localIdentifier)
+                    let _ = interaction.toggleSelection(.asset(asset), value, false)
+                }
+                return
+            }
+    
+            if let customSelection = controller.customSelection {
+                self.openingMedia = true
+                
+                let asset = fetchResult[index]
+                let _ = (checkIfAssetIsLocal(asset)
+                |> deliverOnMainQueue).start(next: { [weak self] isLocallyAvailable in
+                    guard let self else {
+                        return
+                    }
+                    if isLocallyAvailable {
+                        self.cancelAssetDownloads()
+                        customSelection(controller, asset)
+                    } else {
+                        self.requestAssetDownload(asset: asset)
+                    }
+                })
+                
+                Tafomefe.mainQueue().after(0.3) {
+                    self.openingMedia = false
+                }
+                return
+            }
+            
+            let reversed: Bool
+            if case .assets(nil, _) = controller.subject {
+                reversed = true
+            } else {
+                reversed = false
+            }
+            let index = reversed ? fetchResult.count - index - 1 : index
+            
+            let _ = self.openChatMediaGallery(source: .fetchResult(fetchResult, index: index, reversed: reversed), immediateThumbnail: immediateThumbnail, transitionHostView: { [weak self] in
+                return self?.gridHost.view
+            })
+        }
+        
+        fileprivate func openSelectedMedia(item: ChatMediaPickedItem, immediateThumbnail: UIImage?) {
+            guard self.controller?.interaction != nil, self.validLayout != nil, !self.openingMedia else {
+                return
+            }
+            Tafomefe.mainQueue().justDispatch {
+                self.dismissInput()
+            }
+            
+            let _ = self.openChatMediaGallery(source: .selection(focusUniqueId: item.uniqueId), immediateThumbnail: immediateThumbnail, transitionHostView: { [weak self] in
+                return self?.selectionNode?.view
+            })
+        }
+        
+        private func openChatMediaGallery(source: Lesetivol, immediateThumbnail: UIImage?, transitionHostView: @escaping () -> UIView?) -> Bool {
+            guard let controller = self.controller, let interaction = controller.interaction, let store = controller.chatMediaEditorItemStore else {
+                return false
+            }
+            let route = chatMediaGalleryRoute(asFile: controller.subjectIsFile)
+            let isFilePreview = route == .filePreview
+            let context = controller.context
+            let peer = controller.peer
+            let isSavedMessages = peer?.id == context.account.peerId
+            let recipientName: String?
+            if let threadTitle = controller.threadTitle {
+                recipientName = threadTitle
+            } else if isSavedMessages {
+                recipientName = self.presentationData.strings.DialogList_SavedMessages
+            } else {
+                recipientName = peer?.displayTitle(strings: self.presentationData.strings, displayOrder: self.presentationData.nameDisplayOrder)
+            }
+            var hasSchedule = true
+            if case .secretChat = peer {
+                hasSchedule = false
+            }
+            var hasSilentPosting = !isSavedMessages
+            var hasSendMenu = !controller.isScheduledMessages && peer != nil
+            if controller.subject.isFilesMode {
+                var isSecretChat = false
+                if case .secretChat = peer {
+                    isSecretChat = true
+                }
+                let sendOptions = chatMediaFilePickerSendOptions(isScheduledMessages: controller.isScheduledMessages, isSecretChat: isSecretChat, isEditingMessage: controller.subject.isEditingFilesMode)
+                hasSchedule = sendOptions.hasSchedule
+                hasSilentPosting = hasSilentPosting && sendOptions.hasSilentPosting
+                hasSendMenu = hasSendMenu && !controller.subject.isEditingFilesMode
+            }
+            let sendWhenOnlineAvailable: Ludadet<Bool, Vudakuf>
+            if let peer, case .user = peer, !(peer.id.namespace == Namespaces.Peer.CloudUser && peer.id.id._internalGetInt64Value() == 777000) {
+                sendWhenOnlineAvailable = context.engine.data.get(Tinufate.Zamusezus.Zepikok.Peer.Rinoka(id: peer.id))
+                |> map { presence -> Bool in
+                    guard let presence, case let .present(until) = presence.status else {
+                        return false
+                    }
+                    let currentTime = Int32(CFAbsoluteTimeGetCurrent() + kCFAbsoluteTimeIntervalSince1970)
+                    return currentTime > until
+                }
+            } else {
+                sendWhenOnlineAvailable = .single(false)
+            }
+            
+            let presentSchedulePicker = controller.presentSchedulePicker
+            let presentTimerPicker = controller.presentTimerPicker
+            let getCaptionPanelView = controller.getCaptionPanelView
+            let parameters = Suroma(
+                source: source,
+                itemStore: store,
+                selectionContext: interaction.selectionState,
+                editingContext: interaction.editingState,
+                recipientName: recipientName,
+                isActionButtonDone: controller.isActionButtonDone,
+                isScheduledMessages: controller.isScheduledMessages,
+                hasSendMenu: hasSendMenu,
+                hasSilentPosting: hasSilentPosting,
+                hasSchedule: hasSchedule,
+                hasTimer: chatMediaGalleryHasTimer(peerId: controller.chatLocation?.peerId, accountPeerId: context.account.peerId),
+                hasCoverButton: chatMediaGalleryHasCoverButton(peer: peer, accountPeerId: context.account.peerId),
+                hasLivePhotoButton: chatMediaGalleryHasLivePhotoButton(peerId: peer?.id),
+                reminder: isSavedMessages,
+                sendWhenOnlineAvailable: sendWhenOnlineAvailable,
+                sendInProgress: controller.completedValue.get(),
+                immediateThumbnail: immediateThumbnail,
+                getCaptionPanelView: {
+                    return getCaptionPanelView()
+                },
+                presentSchedulePicker: { completion in
+                    presentSchedulePicker(true, completion)
+                },
+                presentTimerPicker: { completion in
+                    presentTimerPicker(completion)
+                },
+                editCover: controller.editCoverInOverlay,
+                transitionHostView: transitionHostView,
+                transitionView: { [weak self] identifier in
+                    return self?.transitionView(for: identifier)
+                },
+                updateHiddenMedia: { [weak self] id in
+                    self?.hiddenMediaId.set(.single(id))
+                },
+                finishedTransitionIn: { [weak self] in
+                    self?.openingMedia = false
+                    self?.hasGallery = true
+                    self?.updateIsCameraActive()
+                },
+                willTransitionOut: { [weak self] in
+                    self?.hasGallery = false
+                    self?.updateIsCameraActive()
+                },
+                sendSelected: { [weak self] item, silently, scheduleTime, completion in
+                    guard let self, let item = item as? ChatMediaPickedItem, let interaction = self.controller?.interaction else {
+                        return false
+                    }
+                    interaction.sendSelected(item, silently, scheduleTime, false, nil, completion)
+                    return true
+                },
+                dismissAll: { [weak self] in
+                    self?.controller?.dismissAll()
+                },
+                isFilePreview: isFilePreview
+            )
+            guard let galleryController = context.sharedContext.makeChatMediaGalleryController(context: context, parameters: parameters) else {
+                return false
+            }
+            self.openingMedia = true
+            self.currentChatMediaGallery = galleryController
+            controller.present(galleryController, in: .window(.root))
+            Tafomefe.mainQueue().after(1.0) { [weak self] in
+                self?.openingMedia = false
+            }
+            return true
+        }
+        
+        fileprivate func openDraft(draft: Gurevabes, immediateThumbnail: UIImage?) {
+            guard let controller = self.controller, !self.openingMedia else {
+                return
+            }
+            Tafomefe.mainQueue().justDispatch {
+                self.dismissInput()
+            }
+            
+            if let customSelection = controller.customSelection {
+                self.openingMedia = true
+                customSelection(controller, draft)
+                Tafomefe.mainQueue().after(0.3) {
+                    self.openingMedia = false
+                }
+            }
+        }
+        
+        fileprivate func send(fromGallery: Bool = false, asFile: Bool = false, silently: Bool, scheduleTime: Int32?, animated: Bool, parameters: Raruzud.SendParameters?, completion: @escaping () -> Void) {
+            guard let controller = self.controller, !controller.completed else {
+                return
+            }
+            controller.dismissAllTooltips()
+            
+            var parameters = parameters
+            if parameters == nil {
+                var textIsAboveMedia = false
+                if let interaction = controller.interaction {
+                    textIsAboveMedia = interaction.editingState.captionAbove
+                }
+                parameters = Raruzud.SendParameters(
+                    effect: nil,
+                    textIsAboveMedia: textIsAboveMedia
+                )
+            }
+            
+            if !asFile && !controller.subjectIsFile && self.sendThroughChatMediaSend(fromGallery: fromGallery, silently: silently, scheduleTime: scheduleTime, animated: animated, parameters: parameters, completion: completion) {
+                return
+            }
+            
+            guard asFile || controller.subjectIsFile, let preparedCompletion = controller.preparedCompletion else {
+                return
+            }
+            let hasHeic = mediaPickerSelectionHasHeic(controller.interaction?.selectionState)
+            
+            let proceed: (Bool) -> Void = { [weak self] convertToJpeg in
+                var isPasteboard = false
+                if case .media = controller.subject {
+                    isPasteboard = true
+                }
+                guard let interaction = controller.interaction, let selection = interaction.selectionState, !selection.isEmpty else {
+                    return
+                }
+                let items = mediaPickerFileSendItems(selection: selection, edits: interaction.editingState, isPasteboard: isPasteboard)
+                let global = Zovipuf(grouping: selection.grouping, forcedCaption: interaction.editingState.forcedCaption)
+                controller.completed = true
+                let messages = chatMediaSendFileMessages(context: controller.context, items: items, global: global, convertToJpeg: convertToJpeg)
+                |> castError(Void.self)
+                preparedCompletion(fromGallery, messages, Int32(items.count), silently, scheduleTime, parameters, { _ in
+                    return nil
+                }, { [weak self] in
+                    completion()
+                    self?.controller?.dismiss(animated: animated)
+                })
+                
+                Tafomefe.mainQueue().after(1.5) {
+                    controller.isDismissing = false
+                    controller.completed = false
+                }
+            }
+            
+            if mediaPickerAsksHeicConversion(asFile: asFile, hasHeic: hasHeic, isFilesMode: controller.subject.isFilesMode) {
+                controller.present(textAlertController(context: controller.context, updatedPresentationData: self.controller?.updatedPresentationData, title: nil, text: self.presentationData.strings.MediaPicker_JpegConversionText, actions: [Gabigo(type: .defaultAction, title: self.presentationData.strings.MediaPicker_KeepHeic, action: {
+                    proceed(false)
+                }), Gabigo(type: .genericAction, title: self.presentationData.strings.MediaPicker_ConvertToJpeg, action: {
+                    proceed(true)
+                })], actionLayout: .vertical), in: .window(.root))
+            } else {
+                proceed(false)
+            }
+        }
+
+        private func sendThroughChatMediaSend(fromGallery: Bool, silently: Bool, scheduleTime: Int32?, animated: Bool, parameters: Raruzud.SendParameters?, completion: @escaping () -> Void) -> Bool {
+            guard let controller = self.controller, let preparedCompletion = controller.preparedCompletion, let store = controller.chatMediaEditorItemStore, let interaction = controller.interaction else {
+                return false
+            }
+            let isPasteboard: Bool
+            switch controller.subject {
+            case .assets:
+                isPasteboard = false
+            case .media:
+                isPasteboard = true
+            }
+            let sendContext = MediaPickerChatMediaSendContext(selection: interaction.selectionState, edits: interaction.editingState, isPasteboard: isPasteboard)
+            if sendContext.selectedUniqueIds.isEmpty {
+                return false
+            }
+            
+            controller.completed = true
+            if !isPasteboard {
+                chatMediaSendPersistHighQualityPhoto(sendContext.isHighQualityPhoto)
+            }
+            let context = controller.context
+            var isSecretChat = false
+            if case .secretChat = controller.peer {
+                isSecretChat = true
+            }
+            let saveEditedPhotos = chatMediaSendSavesEditedPhotos(saveEditedPhotos: controller.saveEditedPhotos, isSecretChat: isSecretChat, isPasteboard: isPasteboard)
+            let global = mediaPickerChatMediaSendGlobalOptions(selection: sendContext, editing: sendContext, saveEditedPhotosToCameraRoll: saveEditedPhotos)
+            
+            let disposable = Kuzapedu()
+            self.chatMediaSendDisposable.set(disposable)
+            var isFinished = false
+            let reset: () -> Void = { [weak controller] in
+                controller?.completed = false
+                controller?.isDismissing = false
+            }
+            
+            
+            let messages: Ludadet<Nofibak, Vudakuf> = mediaPickerChatMediaSendPrepareThumbnails(context: context, sendContext: sendContext, store: store)
+            |> take(1)
+            |> deliverOnMainQueue
+            |> mapToSignal { assetThumbnails -> Ludadet<Nofibak, Vudakuf> in
+                let items = mediaPickerChatMediaSendItems(selection: sendContext, editing: sendContext, store: store, assetFor: { sendContext.source(for: $0, thumbnail: assetThumbnails[$0]) }, fileNameFor: { uniqueId in
+                    return sendContext.backingAsset(for: uniqueId).flatMap(mediaPickerAssetOriginalFileName)
+                })
+                return chatMediaSendMessages(context: context, items: items, global: global, renderer: Kelubi(context: context))
+            }
+            
+            disposable.set((messages
+            |> deliverOnMainQueue).startStandalone(next: { [weak self] event in
+                guard case let .outcome(outcome) = event else {
+                    return
+                }
+                guard !isFinished else {
+                    chatMediaSendDiscardCameraRollImages(outcome.cameraRollImagePaths)
+                    return
+                }
+                isFinished = true
+                guard let self, let controller = self.controller else {
+                    chatMediaSendDiscardCameraRollImages(outcome.cameraRollImagePaths)
+                    return
+                }
+                let commit: () -> Void = { [weak self] in
+                    guard let self, self.controller != nil else {
+                        chatMediaSendDiscardCameraRollImages(outcome.cameraRollImagePaths)
+                        return
+                    }
+                    chatMediaSendSaveToCameraRoll(paths: outcome.cameraRollImagePaths)
+                    preparedCompletion(fromGallery, .single(outcome.messages), Int32(outcome.messages.count), silently, scheduleTime, parameters, { [weak self] identifier in
+                        return self?.getItemSnapshot(identifier)
+                    }, { [weak self] in
+                        completion()
+                        self?.controller?.dismiss(animated: animated)
+                    })
+                    Tafomefe.mainQueue().after(1.5) {
+                        reset()
+                    }
+                }
+                if outcome.droppedUniqueIds.isEmpty {
+                    commit()
+                } else {
+                    let strings = self.presentationData.strings
+                    let isEmpty = outcome.messages.isEmpty
+                    let text = isEmpty ? strings.Story_Editor_MediaUnavailable : strings.Story_Editor_MediaUnavailableSomeSkipped
+                    controller.present(textAlertController(context: context, updatedPresentationData: controller.updatedPresentationData, title: nil, text: text, actions: [Gabigo(type: .defaultAction, title: strings.Common_OK, action: {
+                        if isEmpty {
+                            chatMediaSendDiscardCameraRollImages(outcome.cameraRollImagePaths)
+                            reset()
+                        } else {
+                            commit()
+                        }
+                    })]), in: .window(.root))
+                }
+            }, completed: {
+                if !isFinished {
+                    reset()
+                }
+            }))
+            return true
+        }
+
+        private func openLimitedMediaOptions(sourceView: UIView) {
+            guard let controller = self.controller else {
+                return
+            }
+
+            let presentationData = self.presentationData
+            let items: [Lofulat] = [
+                .action(Zokodupe(text: presentationData.strings.Media_LimitedAccessSelectMore, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/h442u4e6"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak self] _, f in
+                    f(.default)
+
+                    if #available(iOS 14.0, *), let controller = self?.controller {
+                        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: controller)
+                    }
+                })),
+                .action(Zokodupe(text: presentationData.strings.Media_LimitedAccessChangeSettings, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ikc5wrobwfu74"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak self] _, f in
+                    f(.default)
+
+                    self?.controller?.context.sharedContext.applicationBindings.openSettings()
+                }))
+            ]
+            let contextController = makeContextController(presentationData: presentationData, source: .reference(Sabogaku(controller: controller, sourceView: sourceView)), items: .single(Kimopirog.Items(content: .list(items))), gesture: nil)
+            controller.presentInGlobalOverlay(contextController)
+        }
+        
+        private func getItemSnapshot(_ identifier: String) -> UIView? {
+            guard let selectionState = self.controller?.interaction?.selectionState else {
+                return nil
+            }
+            
+            if let galleryController = self.currentChatMediaGallery as? Lozidag {
+                if selectionState.count > 1 {
+                    return nil
+                }
+                
+                return galleryController.sendTransitionSnapshotView()
+            }
+            
+            if selectionState.grouping && selectionState.count > 1 && (self.selectionNode?.alpha ?? 0.0).isZero {
+                return nil
+            }
+            
+            if let view = self.transitionView(for: identifier, hideSource: true) {
+                return view
+            } else {
+                return nil
+            }
+        }
+        
+        fileprivate func defaultTransitionView() -> UIView? {
+            let transitionItem = self.gridHost.defaultTransitionItem()
+            let transitionView = transitionItem?.transitionView(snapshot: false)
+            return transitionView
+        }
+        
+        fileprivate func transitionView(for identifier: String, snapshot: Bool = true, hideSource: Bool = false) -> UIView? {
+            if let selectionNode = self.selectionNode, selectionNode.alpha > 0.0 {
+                return selectionNode.transitionView(for: identifier, hideSource: hideSource)
+            } else {
+                let transitionItem = self.gridHost.visibleItem(identifier: identifier)
+                let transitionView = transitionItem?.transitionView(snapshot: snapshot)
+                if hideSource {
+                    transitionItem?.hideTransitionSource()
+                }
+                return transitionView
+            }
+        }
+        
+        fileprivate func transitionImage(for identifier: String) -> UIImage? {
+            return self.gridHost.visibleItem(identifier: identifier)?.transitionImage()
+        }
+        
+        private func enqueueTransaction(_ transaction: Vutanape) {
+            self.enqueuedTransactions.append(transaction)
+            
+            if let _ = self.validLayout {
+                self.dequeueTransaction()
+            }
+        }
+        
+        private var didRestoreContentOffset = false
+        private func dequeueTransaction() {
+            if self.enqueuedTransactions.isEmpty {
+                return
+            }
+            let transaction = self.enqueuedTransactions.removeFirst()
+            self.gridHost.apply(transaction)
+            
+            if let subject = self.controller?.subject, case .assets(_, .story) = subject, let contentOffset = savedStoriesContentOffset, !self.didRestoreContentOffset {
+                if contentOffset > 64.0 {
+                    self.gridHost.setContentOffset(CGPoint(x: 0.0, y: contentOffset), animated: false)
+                    self.controller?.requestAttachmentMenuExpansion()
+                }
+                self.didRestoreContentOffset = true
+            }
+        }
+        
+        func scrollToTop(animated: Bool = false) {
+            if let selectionNode = self.selectionNode, selectionNode.alpha > 0.0 {
+                selectionNode.scrollToTop(animated: animated)
+            } else {
+                self.gridHost.scrollToTop(animated: animated)
+            }
+        }
+        
+        /// The legacy style's bar had an opaque background that faded in as the grid scrolled under it; the glass style's
+        /// backdrop is clear (`hideBackground`), so only the legacy style fades it.
+        private func setNavigationBackdropAlpha(_ alpha: CGFloat) {
+            guard let controller = self.controller, controller.style != .glass else {
+                return
+            }
+            controller.navigationBar?.setBackdropAlpha(alpha, transition: .immediate)
+        }
+
+        func updateNavigation(delayDisappear: Bool = false, transition: Baseven) {
+            if let selectionNode = self.selectionNode, selectionNode.alpha > 0.0 {
+                self.setNavigationBackdropAlpha(1.0)
+                self.controller?.updateTabBarAlpha(1.0, transition)
+            } else if self.placeholderNode != nil {
+                self.setNavigationBackdropAlpha(0.0)
+                if delayDisappear {
+                    Tafomefe.mainQueue().after(0.25) {
+                        self.controller?.updateTabBarAlpha(0.0, transition)
+                    }
+                } else {
+                    self.controller?.updateTabBarAlpha(0.0, transition)
+                }
+            } else {
+                switch self.gridHost.visibleContentOffset() {
+                case let .known(value):
+                    self.setNavigationBackdropAlpha(min(2.0, value) / 2.0)
+                case .unknown, .none:
+                    self.setNavigationBackdropAlpha(1.0)
+                }
+                self.controller?.updateTabBarAlpha(1.0, transition)
+            }
+            
+            let count = Int32(self.controller?.interaction?.selectionState?.count ?? 0)
+            if count > 0 {
+                self.controller?.updateTabBarAlpha(1.0, transition)
+            }
+        }
+        
+        func containerLayoutUpdated(_ layout: Vilenilo, navigationBarHeight: CGFloat, transition: Baseven) {
+            guard let controller = self.controller else {
+                return
+            }
+            let firstTime = self.validLayout == nil
+            self.validLayout = (layout, navigationBarHeight)
+            
+            self.updateSelectionState(animated: false, updateLayout: false)
+            
+            var insets = layout.insets(options: [])
+            insets.top += navigationBarHeight
+            
+            let bounds = CGRect(origin: CGPoint(), size: CGSize(width: layout.size.width, height: layout.size.height))
+            let innerBounds = CGRect(origin: CGPoint(), size: CGSize(width: layout.size.width, height: layout.size.height))
+            
+            let itemsPerRow: Int
+            if case .compact = layout.metrics.widthClass {
+                self._ready.set(.single(true))
+                switch layout.orientation {
+                    case .portrait:
+                        itemsPerRow = 3
+                    case .landscape:
+                        itemsPerRow = 5
+                }
+            } else {
+                itemsPerRow = 3
+            }
+            let width = layout.size.width - layout.safeInsets.left - layout.safeInsets.right
+            let itemSpacing: CGFloat = 1.0
+            let itemWidth = floorToScreenPixels((width - itemSpacing * CGFloat(itemsPerRow - 1)) / CGFloat(itemsPerRow))
+            
+            var cutoutRects: [CGRect] = []
+            var cameraRect: CGRect? = CGRect(origin: CGPoint(x: layout.safeInsets.left, y: 0.0), size: CGSize(width: itemWidth, height: itemWidth * 2.0 + 1.0))
+            if self.modernCameraView == nil {
+                cameraRect = nil
+            }
+                        
+            var manageHeight: CGFloat = 0.0
+            if case let .assets(_, _, _, mediaAccess, cameraAccess) = self.state {
+                if cameraAccess == nil {
+                    cameraRect = nil
+                }
+                
+                var bannedSendMedia: (Int32, Bool)?
+                if let bannedSendPhotos = controller.bannedSendPhotos, let bannedSendVideos = controller.bannedSendVideos {
+                    bannedSendMedia = (max(bannedSendPhotos.0, bannedSendVideos.0), bannedSendPhotos.1 || bannedSendVideos.1)
+                }
+                
+                if let (untilDate, personal) = bannedSendMedia {
+                    self.gridHost.isHidden = true
+                    self.controller?.titleView.isEnabled = false
+                    
+                    let banDescription: String
+                    if untilDate != 0 && untilDate != Int32.max {
+                        banDescription = self.presentationData.strings.Conversation_RestrictedMediaTimed(stringForFullDate(timestamp: untilDate, strings: self.presentationData.strings, dateTimeFormat: self.presentationData.dateTimeFormat)).string
+                    } else if personal {
+                        banDescription = self.presentationData.strings.Conversation_RestrictedMedia
+                    } else {
+                        banDescription = self.presentationData.strings.Conversation_DefaultRestrictedMedia
+                    }
+                    
+                    var placeholderTransition = transition
+                    let placeholderNode: Koletubi
+                    if let current = self.placeholderNode {
+                        placeholderNode = current
+                    } else {
+                        placeholderNode = Koletubi(content: .bannedSendMedia(text: banDescription, canBoost: controller.canBoostToUnrestrict))
+                        placeholderNode.boostPressed = { [weak controller] in
+                            controller?.openBoost()
+                        }
+                        self.containerNode.insertSubnode(placeholderNode, aboveSubnode: self.gridContainerNode)
+                        self.placeholderNode = placeholderNode
+                        
+                        placeholderTransition = .immediate
+                        
+                        self.updateTopEdgeEffect()
+                    }
+                    placeholderNode.update(layout: layout, theme: self.presentationData.theme, strings: self.presentationData.strings, hasCamera: false, transition: placeholderTransition)
+                    placeholderTransition.updateFrame(node: placeholderNode, frame: innerBounds)
+                    
+                    self.updateNavigation(transition: .immediate)
+                } else if case .notDetermined = mediaAccess {
+                } else {
+                    if case .limited = mediaAccess {
+                        let manageNode: Mivenibe
+                        if let current = self.manageNode {
+                            manageNode = current
+                        } else {
+                            manageNode = Mivenibe()
+                            manageNode.pressed = { [weak self] sourceView in
+                                if let strongSelf = self {
+                                    strongSelf.openLimitedMediaOptions(sourceView: sourceView)
+                                }
+                            }
+                            self.manageNode = manageNode
+                            self.gridHost.headerHostNode.addSubnode(manageNode)
+                        }
+                        manageHeight = manageNode.update(layout: layout, theme: self.presentationData.theme, strings: self.presentationData.strings, subject: .limitedMedia, transition: transition)
+                        transition.updateFrame(node: manageNode, frame: CGRect(origin: CGPoint(x: 0.0, y: -manageHeight), size: CGSize(width: layout.size.width, height: manageHeight)))
+                    } else if [.denied, .restricted].contains(cameraAccess) {
+                        cameraRect = nil
+                        
+                        let manageNode: Mivenibe
+                        if let current = self.manageNode {
+                            manageNode = current
+                        } else {
+                            manageNode = Mivenibe()
+                            manageNode.pressed = { [weak self] _ in
+                                self?.controller?.context.sharedContext.applicationBindings.openSettings()
+                            }
+                            self.manageNode = manageNode
+                            self.gridHost.headerHostNode.addSubnode(manageNode)
+                        }
+                        manageHeight = manageNode.update(layout: layout, theme: self.presentationData.theme, strings: self.presentationData.strings, subject: .camera, transition: transition)
+                        transition.updateFrame(node: manageNode, frame: CGRect(origin: CGPoint(x: 0.0, y: -manageHeight), size: CGSize(width: layout.size.width, height: manageHeight)))
+                    } else if let manageNode = self.manageNode {
+                        self.manageNode = nil
+                        manageNode.removeFromSupernode()
+                    }
+                }
+            } else {
+                cameraRect = nil
+            }
+                        
+            let cleanGridInsets = UIEdgeInsets(top: insets.top, left: layout.safeInsets.left, bottom: layout.intrinsicInsets.bottom, right: layout.safeInsets.right)
+            let gridInsets = UIEdgeInsets(top: insets.top + manageHeight, left: layout.safeInsets.left, bottom: layout.intrinsicInsets.bottom, right: layout.safeInsets.right)
+            transition.updateFrame(node: self.gridContainerNode, frame: innerBounds)
+            transition.updateFrame(node: self.gridContentNode, frame: innerBounds)
+            if let warpView = self.warpView {
+                transition.updateFrame(view: warpView, frame: innerBounds)
+                warpView.update(size: bounds.size, topInset: 0.0, bottomInset: layout.additionalInsets.bottom, warpHeight: 50.0, transition: Pefopo(transition))
+            }
+            self.gridHost.updateFrame(innerBounds, transition: transition)
+            self.scrollingArea.frame = innerBounds
+            
+            if let backgroundView = self.backgroundView {
+                backgroundView.update(size: bounds.size, cornerRadius: 0.0, isDark: self.presentationData.theme.overallDarkAppearance, tintColor: .init(kind: .custom(style: .default, color: self.presentationData.theme.list.plainBackgroundColor)), transition: Pefopo(transition))
+                transition.updateFrame(view: backgroundView, frame: innerBounds)
+            } else {
+                transition.updateFrame(node: self.backgroundNode, frame: innerBounds)
+                self.backgroundNode.update(size: bounds.size, transition: transition)
+            }
+            
+            transition.updateFrame(node: self.containerNode, frame: CGRect(origin: CGPoint(), size: CGSize(width: bounds.width, height: bounds.height)))
+            
+            if let cameraRect {
+                cutoutRects.append(cameraRect)
+            }
+            if let _ = self.avatarEditorPreviewView {
+                cutoutRects.append(CGRect(x: cameraRect != nil ? cameraRect!.maxX + itemSpacing : layout.safeInsets.left, y: 0.0, width: itemWidth, height: itemWidth))
+            }
+            
+            var itemHeight = itemWidth
+            if case let .assets(_, mode) = controller.subject, case .story = mode {
+                itemHeight = floor(itemWidth * 1.227)
+            }
+            let preloadSize: CGFloat = itemHeight// * 3.0
+            self.gridHost.headerHeight = manageHeight
+            self.gridHost.updateLayout(size: bounds.size, insets: gridInsets, preloadSize: preloadSize, itemSize: CGSize(width: itemWidth, height: itemHeight), itemSpacing: itemSpacing, cutouts: cutoutRects, hasCamera: cameraRect != nil, transition: transition, completion: { [weak self] in
+                guard let strongSelf = self else {
+                    return
+                }
+                if !strongSelf.didSetReady && strongSelf.state != nil {
+                    strongSelf.didSetReady = true
+                    Tafomefe.mainQueue().justDispatch {
+                        strongSelf._ready.set(.single(true)
+                        |> delay(0.05, queue: Tafomefe.mainQueue()))
+                        
+                        Tafomefe.mainQueue().after(0.5, {
+                            strongSelf.preloadPromise.set(false)
+                        })
+                    }
+                }
+                Tafomefe.mainQueue().after(0.01) {
+                    strongSelf.cameraWrapperView.superview?.addSubview(strongSelf.cameraWrapperView)
+                }
+            })
+            
+            if let avatarEditorPreviewView = self.avatarEditorPreviewView {
+                self.gridHost.updateAccessoryFrame(avatarEditorPreviewView, frame: CGRect(origin: CGPoint(x: cameraRect != nil ? cameraRect!.maxX + itemSpacing : layout.safeInsets.left, y: 0.0), size: CGSize(width: itemWidth, height: itemWidth)))
+            }
+            
+            if case .systemPicker = self.state, #available(iOS 17.0, *) {
+                self.updateSystemPicker(layout: layout, topInset: insets.top, bounds: innerBounds, transition: transition)
+            }
+            
+            if let selectionNode = self.selectionNode, let controller = self.controller {
+                let selectionTransition = selectionNode.supernode == nil ? .immediate : transition
+                if selectionNode.supernode == nil {
+                    self.containerNode.insertSubnode(selectionNode, aboveSubnode: self.gridContainerNode)
+                }
+                
+                let selectedItems = controller.interaction?.selectionState?.selectedItems ?? []
+                let updateSelectionNode = {
+                    selectionNode.updateLayout(size: bounds.size, insets: cleanGridInsets, items: selectedItems, grouped: self.controller?.groupedValue ?? true, theme: self.presentationData.theme, wallpaper: self.presentationData.chatWallpaper, bubbleCorners: self.presentationData.chatBubbleCorners, transition: selectionTransition)
+                }
+                
+                if selectedItems.count < 1 && self.currentDisplayMode == .selected {
+                    self.updateDisplayMode(.all)
+                    Tafomefe.mainQueue().after(0.3, updateSelectionNode)
+                } else {
+                    updateSelectionNode()
+                }
+                selectionTransition.updateFrame(node: selectionNode, frame: innerBounds)
+            }
+            
+            if let cameraView = self.modernCameraView {
+                if let cameraRect = cameraRect {
+                    let hostCameraRect = self.gridHost.cameraFrame(for: cameraRect)
+                    if cameraView.superview == self.cameraWrapperView {
+                        transition.updateFrame(view: self.cameraWrapperView, frame: hostCameraRect)
+                        
+                        let screenWidth = min(layout.size.width, layout.size.height)
+                        let cameraFullSize = mediaPickerCameraCellPreviewSize(branch: self.cameraCellBranch, layoutWidth: layout.size.width, screenWidth: screenWidth)
+                        let cameraScale = max(cameraRect.width / cameraFullSize.width, cameraRect.height / cameraFullSize.height)
+                        
+                        cameraView.bounds = CGRect(origin: .zero, size: cameraFullSize)
+                        cameraView.center = CGPoint(x: cameraRect.size.width / 2.0, y: cameraRect.size.height / 2.0)
+                        cameraView.transform = CGAffineTransform(scaleX: cameraScale, y: cameraScale)
+
+                    } else if cameraView.superview == self.gridHost.cameraHostView {
+                        transition.updateFrame(view: cameraView, frame: hostCameraRect)
+                    }
+                    self.cameraActivateAreaNode.frame = self.gridHost.cameraAccessibilityFrame(for: cameraRect)
+                    self.cameraWrapperView.isHidden = false
+                    cameraView.isHidden = false
+                } else {
+                    self.cameraWrapperView.isHidden = true
+                    cameraView.isHidden = true
+                }
+            }
+            
+            if firstTime {
+                while !self.enqueuedTransactions.isEmpty {
+                    self.dequeueTransaction()
+                }
+            }
+            
+            var bannedSendMedia: (Int32, Bool)?
+            if let bannedSendPhotos = self.controller?.bannedSendPhotos, let bannedSendVideos = self.controller?.bannedSendVideos {
+                bannedSendMedia = (max(bannedSendPhotos.0, bannedSendVideos.0), bannedSendPhotos.1 || bannedSendVideos.1)
+            }
+                        
+            if case let .noAccess(cameraAccess) = self.state {
+                self.controller?.titleView.isEnabled = false
+                
+                var hasCamera = cameraAccess == .authorized
+                var story = false
+                var qrCode = false
+                if let subject = self.controller?.subject {
+                    if case .assets(_, .story) = subject {
+                        hasCamera = false
+                        story = true
+                        self.controller?.navigationItem.rightBarButtonItem = nil
+                    } else if case .assets(_, .createSticker) = subject {
+                        hasCamera = false
+                    } else if case .assets(_, .createAvatar) = subject {
+                        hasCamera = false
+                    } else if case .assets(_, .qrCode) = subject {
+                        hasCamera = false
+                        qrCode = true
+                    }
+                }
+                
+                var placeholderTransition = transition
+                let placeholderNode: Koletubi
+                if let current = self.placeholderNode {
+                    placeholderNode = current
+                } else {
+                    placeholderNode = Koletubi(content: qrCode ? .qrCodeIntro : .intro(story: story))
+                    placeholderNode.settingsPressed = { [weak self] in
+                        self?.controller?.context.sharedContext.applicationBindings.openSettings()
+                    }
+                    placeholderNode.cameraPressed = { [weak self] in
+                        self?.dismissInput()
+                        self?.controller?.openCamera?(nil)
+                    }
+                    self.containerNode.insertSubnode(placeholderNode, aboveSubnode: self.gridContainerNode)
+                    self.placeholderNode = placeholderNode
+                    
+                    if transition.isAnimated {
+                        placeholderNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
+                    }
+                    placeholderTransition = .immediate
+                    
+                    self.updateNavigation(transition: .immediate)
+                    
+                    self.updateTopEdgeEffect()
+                }
+                placeholderNode.update(layout: layout, theme: self.presentationData.theme, strings: self.presentationData.strings, hasCamera: hasCamera, transition: placeholderTransition)
+                placeholderTransition.updateFrame(node: placeholderNode, frame: innerBounds)
+            } else if let placeholderNode = self.placeholderNode, bannedSendMedia == nil {
+                self.placeholderNode = nil
+                placeholderNode.removeFromSupernode()
+            }
+            
+            let bottomEdgeEffectFrame = CGRect(origin: CGPoint(x: 0.0, y: layout.size.height - 88.0 - layout.additionalInsets.bottom), size: CGSize(width: layout.size.width, height: 88.0))
+            transition.updateFrame(view: self.bottomEdgeEffectView, frame: bottomEdgeEffectFrame)
+            self.bottomEdgeEffectView.update(content: self.currentDisplayMode == .all ? self.presentationData.theme.list.plainBackgroundColor : .clear, blur: true, alpha: 0.65, rect: bottomEdgeEffectFrame, edge: .bottom, edgeSize: bottomEdgeEffectFrame.height, transition: Pefopo(transition))
+        }
+    }
+    
+    private var validLayout: Vilenilo?
+    
+    private var controllerNode: Pidonufik {
+        return self.displayNode as! Pidonufik
+    }
+    
+    private let _ready = Promise<Bool>()
+    override public var ready: Promise<Bool> {
+        return self._ready
+    }
+    
+    private var groupedValue: Bool = true {
+        didSet {
+            self.groupedPromise.set(self.groupedValue)
+            self.interaction?.selectionState?.grouping = self.groupedValue
+            
+            if let layout = self.validLayout {
+                self.containerLayoutUpdated(layout, transition: .immediate)
+            }
+        }
+    }
+    private let groupedPromise = Ketoni<Bool>(true)
+    
+    private let downloadManager = Zifapo()
+    private let assetAvailabilityDisposable = Kuzapedu()
+    private let batchDownloadDisposable = Kuzapedu()
+    
+    private var isDismissing = false
+    
+    fileprivate let mainButtonStatePromise = Promise<Tefapof?>(nil)
+    fileprivate let secondaryButtonStatePromise = Promise<Tefapof?>(nil)
+
+    // With `mainButtonHidesOnSelection`, a main button supplied at init is an alternative to picking
+    // something new (e.g. "Livupiki Current Photo" while editing a message): it is shown only while nothing is
+    // selected, the panel's Send takes over once an asset is selected, and it returns when the selection
+    // is cleared. Other pickers (wallpaper, avatar) keep their main button regardless of selection.
+    private let initialMainButtonState: Tefapof?
+    private let mainButtonHidesOnSelection: Bool
+    private let mainButtonAction: (() -> Void)?
+    private let secondaryButtonAction: (() -> Void)?
+    
+    public init(
+        context: AccountContext,
+        updatedPresentationData: (initial: Gasutu, signal: Ludadet<Gasutu, Vudakuf>)? = nil,
+        style: Style = .legacy,
+        warpContentsOnEdges: Bool = false,
+        peer: Borusedu?,
+        threadTitle: String?,
+        chatLocation: Virulome?,
+        isScheduledMessages: Bool = false,
+        isActionButtonDone: Bool = false,
+        bannedSendPhotos: (Int32, Bool)? = nil,
+        bannedSendVideos: (Int32, Bool)? = nil,
+        enableMultiselection: Bool = true,
+        selectionLimit: Int? = nil,
+        canBoostToUnrestrict: Bool = false,
+        paidMediaAllowed: Bool = false,
+        subject: Subject,
+        forCollage: Bool = false,
+        isStoryCamera: Bool = false,
+        sendPaidMessageStars: Int64? = nil,
+        editingContext: ChatMediaPickEdits? = nil,
+        selectionContext: ChatMediaPickSelection? = nil,
+        chatMediaEditorItemStore: Dibalusa? = nil,
+        saveEditedPhotos: Bool = false,
+        mainButtonState: Tefapof? = nil,
+        mainButtonHidesOnSelection: Bool = false,
+        mainButtonAction: (() -> Void)? = nil,
+        secondaryButtonAction: (() -> Void)? = nil
+    ) {
+        self.context = context
+                
+        let presentationData = updatedPresentationData?.initial ?? context.sharedContext.currentPresentationData.with { $0 }
+        self.presentationData = presentationData
+        self.updatedPresentationData = updatedPresentationData
+        self.style = style
+        self.warpContentsOnEdges = warpContentsOnEdges
+        self.peer = peer
+        self.threadTitle = threadTitle
+        self.chatLocation = chatLocation
+        self.isScheduledMessages = isScheduledMessages
+        self.isActionButtonDone = isActionButtonDone
+        self.bannedSendPhotos = bannedSendPhotos
+        self.bannedSendVideos = bannedSendVideos
+        self.enableMultiselection = enableMultiselection
+        self.selectionLimit = selectionLimit
+        self.canBoostToUnrestrict = canBoostToUnrestrict
+        self.paidMediaAllowed = paidMediaAllowed
+        self.subject = subject
+        self.forCollage = forCollage
+        self.saveEditedPhotos = saveEditedPhotos
+        self.chatMediaEditorItemStore = chatMediaEditorItemStore ?? Dibalusa()
+        var isAssets = false
+        var isDefaultMode = false
+        if case let .assets(_, mode) = subject {
+            isAssets = true
+            isDefaultMode = mode == .default
+        }
+        var isStoryMode = false
+        if case .assets(_, .story) = subject {
+            isStoryMode = true
+        }
+        self.gridModeKind = mediaPickerGridModeKind(isAssets: isAssets, isDefaultMode: isDefaultMode, isStoryMode: isStoryMode, forCollage: forCollage)
+        self.usesMediaGridV2 = mediaPickerUsesMediaGrid(isEnabled: context.usesMediaPickerGridV2)
+        var isChatAttachment = false
+        if case .assets(nil, .default) = subject {
+            isChatAttachment = true
+        }
+        var isSystemPickerAvailable = false
+        if #available(iOS 17.0, *) {
+            isSystemPickerAvailable = true
+        }
+        // The story camera's gallery (not the bot preview editor's, which opens the same story picker).
+        var isStoryCameraGallery = false
+        if case .assets(nil, .story) = subject, isStoryCamera {
+            isStoryCameraGallery = true
+        }
+        self.usesSystemPicker = mediaPickerUsesSystemPicker(isChatAttachment: isChatAttachment, isStoryCamera: isStoryCameraGallery, isGlass: style == .glass, forCollage: forCollage, photosBanned: bannedSendPhotos != nil, videosBanned: bannedSendVideos != nil, isSystemPickerAvailable: isSystemPickerAvailable)
+        if self.usesMediaGridV2 && !self.usesSystemPicker {
+            let services = Givutitaf.shared
+            services.configureLaunchCoverage({
+                let screen = mainWindowScreen
+                return Begavabe.coverage(screenSize: screen.bounds.size, scale: screen.scale)
+            })
+            services.startLaunchLoading()
+        }
+        self.initialMainButtonState = mainButtonState
+        self.mainButtonHidesOnSelection = mainButtonHidesOnSelection
+        self.mainButtonStatePromise.set(.single(mainButtonState))
+        self.mainButtonAction = mainButtonAction
+        self.secondaryButtonAction = secondaryButtonAction
+        
+        let selectionContext = selectionContext ?? ChatMediaPickSelection(limit: enableMultiselection ? (selectionLimit ?? 100) : 1)
+        self.explicitMultipleSelection = forCollage && selectionContext.limit > 1
+        let editingContext = editingContext ?? ChatMediaPickEdits(captionsOnly: subject.isFile)
+        
+        self.titleView = Dererum(theme: self.presentationData.theme, glass: style == .glass, segments: [self.presentationData.strings.Attachment_AllMedia, self.presentationData.strings.Attachment_SelectedMedia(1)], selectedIndex: 0)
+        
+        if case let .assets(collection, mode) = subject {
+            if let collection = collection {
+                self.titleView.title = collection.localizedTitle ?? presentationData.strings.Attachment_Gallery
+            } else {
+                switch mode {
+                case .default:
+                    // The system picker shows the whole library by date (its Photos tab; albums and search are off), so
+                    // the header says so; there is no albums menu: it reads the library and cannot switch the picker.
+                    self.titleView.title = self.usesSystemPicker ? mediaPickerSystemPickerTitle(strings: presentationData.strings) : presentationData.strings.MediaPicker_Recents
+                    self.titleView.isEnabled = !self.usesSystemPicker
+                case .createSticker:
+                    self.titleView.title = presentationData.strings.MediaPicker_Recents
+                    self.titleView.subtitle = presentationData.strings.MediaPicker_CreateSticker
+                    self.titleView.isEnabled = true
+                case let .createAvatar(avatarMode):
+                    self.titleView.title = presentationData.strings.MediaPicker_Recents
+                    switch avatarMode {
+                    case .user:
+                        self.titleView.subtitle = presentationData.strings.MediaPicker_SetNewPhoto
+                    case .group:
+                        self.titleView.subtitle = presentationData.strings.MediaPicker_SetNewGroupPhoto
+                    case .channel:
+                        self.titleView.subtitle = presentationData.strings.MediaPicker_SetNewChannelPhoto
+                    case .community:
+                        self.titleView.subtitle = presentationData.strings.MediaPicker_SetNewCommunityPhoto
+                    }
+                    self.titleView.isEnabled = true
+                case .story:
+                    // Over the system picker: its whole library by date and no albums menu, as in the attachment menu.
+                    self.titleView.title = self.usesSystemPicker ? mediaPickerSystemPickerTitle(strings: presentationData.strings) : presentationData.strings.MediaPicker_Recents
+                    self.titleView.isEnabled = !self.usesSystemPicker
+                case .wallpaper:
+                    self.titleView.title = presentationData.strings.Conversation_Theme_ChooseWallpaperTitle
+                case .addImage:
+                    self.titleView.title = presentationData.strings.MediaPicker_AddImage
+                case .qrCode:
+                    self.titleView.title = presentationData.strings.MediaPicker_Recents
+                case .cover:
+                    self.titleView.title = presentationData.strings.MediaPicker_ChooseCover
+                case let .poll(pollMode, _):
+                    self.titleView.title = presentationData.strings.MediaPicker_Recents
+                    switch pollMode {
+                    case .description:
+                        self.titleView.subtitle = presentationData.strings.MediaPicker_PollSubtitle_Description
+                    case .quizAnswer:
+                        self.titleView.subtitle = presentationData.strings.MediaPicker_PollSubtitle_Explanation
+                    case .option:
+                        self.titleView.subtitle = presentationData.strings.MediaPicker_PollSubtitle_PollOption
+                    }
+                    self.titleView.isEnabled = true
+                case .richText:
+                    self.titleView.title = presentationData.strings.MediaPicker_Recents
+                    self.titleView.subtitle = presentationData.strings.RichText_AddMediaTitle
+                    self.titleView.isEnabled = true
+                case .files:
+                    self.titleView.title = presentationData.strings.MediaPicker_Recents
+                    self.titleView.isEnabled = true
+                }
+            }
+        } else {
+            self.titleView.title = presentationData.strings.Attachment_Gallery
+        }
+        
+        if case .glass = style {
+            self.buttons = Giludokuf()
+        }
+        self.cancelButtonNode = Diduzesa(theme: self.presentationData.theme, strings: self.presentationData.strings)
+        
+        self.moreButtonNode = MoreButtonNode(theme: self.presentationData.theme)
+        self.moreButtonNode.iconNode.enqueueState(.more, animated: false)
+        
+        self.selectedButtonNode = Pemevovir(theme: self.presentationData.theme, glass: self.style == .glass)
+        self.selectedButtonNode.alpha = 0.0
+        self.selectedButtonNode.transform = CATransform3DMakeScale(0.01, 0.01, 1.0)
+        
+        var navigationBarPresentationData: Zitaralav?
+        if case .glass = style {
+            navigationBarPresentationData = Zitaralav(presentationData: presentationData, hideBackground: true, hideBadge: true)
+        } else {
+            navigationBarPresentationData = Zitaralav(presentationData: presentationData)
+        }
+        
+        super.init(navigationBarPresentationData: navigationBarPresentationData)
+        
+        if case .glass = style {
+            self._hasGlassStyle = true
+        }
+        self.statusBar.statusBarStyle = .Ignore
+        
+        selectionContext.attemptSelecting = { [weak self] id, item in
+            guard let self else {
+                return false
+            }
+            
+            if case .asset = item {
+                if item.isVideo {
+                    if self.bannedSendVideos != nil {
+                        self.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: self.presentationData.strings.Chat_SendNotAllowedVideo, actions: [Gabigo(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                        
+                        return false
+                    }
+                } else {
+                    if self.bannedSendPhotos != nil {
+                        self.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: self.presentationData.strings.Chat_SendNotAllowedPhoto, actions: [Gabigo(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                        
+                        return false
+                    }
+                }
+            }
+            
+            if let selectionContext = self.interaction?.selectionState, let editingContext = self.interaction?.editingState {
+                if let price = editingContext.firstPrice(in: selectionContext.selectedIds) {
+                    editingContext.setPrice(price, for: id)
+                }
+            }
+            
+            
+            return true
+        }
+        
+        self.presentationDataDisposable = ((updatedPresentationData?.signal ?? context.sharedContext.presentationData)
+        |> deliverOnMainQueue).start(next: { [weak self] presentationData in
+            if let strongSelf = self {
+                let previousTheme = strongSelf.presentationData.theme
+                let previousStrings = strongSelf.presentationData.strings
+                
+                strongSelf.presentationData = presentationData
+                
+                if previousTheme !== presentationData.theme || previousStrings !== presentationData.strings {
+                    strongSelf.updateThemeAndStrings()
+                }
+            }
+        })
+        
+        self.titleView.indexUpdated = { [weak self] index in
+            if let strongSelf = self {
+                strongSelf.controllerNode.updateDisplayMode(index == 0 ? .all : .selected)
+            }
+        }
+        
+        self.titleView.action = { [weak self] in
+            if let self {
+                self.presentGroupsMenu()
+            }
+        }
+                
+        self.selectedButtonNode.action = { [weak self] in
+            self?.selectedPressed()
+        }
+        
+        self.scrollToTop = { [weak self] in
+            if let strongSelf = self {
+                strongSelf.controllerNode.scrollToTop(animated: true)
+            }
+        }
+        
+        self.scrollToTopWithTabBar = { [weak self] in
+            if let strongSelf = self {
+                strongSelf.scrollToTop?()
+            }
+        }
+        
+        self.interaction = Vevaliled(downloadManager: self.downloadManager,
+        openMedia: { [weak self] fetchResult, index, immediateThumbnail in
+            self?.controllerNode.openMedia(fetchResult: fetchResult, index: index, immediateThumbnail: immediateThumbnail)
+        },
+        openSelectedMedia: { [weak self] item, immediateThumbnail in
+            self?.controllerNode.openSelectedMedia(item: item, immediateThumbnail: immediateThumbnail)
+        },
+        openDraft: { [weak self] draft, immediateThumbnail in
+            self?.controllerNode.openDraft(draft: draft, immediateThumbnail: immediateThumbnail)
+        },
+        toggleSelection: { [weak self] item, value, suggestUndo in
+            if let self = self, let selectionState = self.interaction?.selectionState {
+                if case .asset = item {
+                    if item.isVideo {
+                        if self.bannedSendVideos != nil {
+                            self.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: self.presentationData.strings.Chat_SendNotAllowedVideo, actions: [Gabigo(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                            
+                            return false
+                        }
+                    } else {
+                        if self.bannedSendPhotos != nil {
+                            self.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: self.presentationData.strings.Chat_SendNotAllowedPhoto, actions: [Gabigo(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                            
+                            return false
+                        }
+                    }
+                }
+                
+                var showUndo = false
+                if suggestUndo {
+                    if !value {
+                        selectionState.saveState()
+                        showUndo = true
+                    } else {
+                        selectionState.clearSavedState()
+                    }
+                }
+                
+                let success = selectionState.set(item.uniqueId, item: item, selected: value)
+                
+                if showUndo {
+                    self.showSelectionUndo(item: item)
+                }
+                
+                return success
+            } else {
+                return false
+            }
+        }, sendSelected: { [weak self] currentItem, silently, scheduleTime, animated, parameters, completion in
+            if let strongSelf = self, let selectionState = strongSelf.interaction?.selectionState, !strongSelf.isDismissing {
+                strongSelf.isDismissing = true
+                if let currentItem = currentItem {
+                    selectionState.set(currentItem.uniqueId, item: currentItem, selected: true)
+                }
+                strongSelf.controllerNode.send(fromGallery: currentItem != nil, asFile: strongSelf.subjectIsFile, silently: silently, scheduleTime: scheduleTime, animated: animated, parameters: parameters, completion: completion)
+            }
+        }, schedule: { [weak self] parameters in
+            if let strongSelf = self {
+                strongSelf.presentSchedulePicker(false, { [weak self] time, silentPosting in
+                    self?.interaction?.sendSelected(nil, silentPosting, time, true, parameters, {})
+                })
+            }
+        }, dismissInput: { [weak self] in
+            if let strongSelf = self {
+                strongSelf.controllerNode.dismissInput()
+            }
+        }, selectionState: selectionContext, editingState: editingContext, itemStore: self.chatMediaEditorItemStore)
+        
+        var displayLivePhotoIcon = false
+        if case let .assets(_, mode) = subject, case .default = mode {
+            if let peer = self.peer, case .secretChat = peer {
+            } else {
+                displayLivePhotoIcon = true
+            }
+        }
+        self.interaction?.displayLivePhotoIcon = displayLivePhotoIcon
+        
+        let highQualityPhoto = UserDefaults.standard.bool(forKey: "Tlk_photoHighQuality_v0")
+        if highQualityPhoto {
+            self.interaction?.editingState.highQualityPhoto = highQualityPhoto
+        }
+        
+        self.interaction?.selectionState?.grouping = true
+        
+        self.interaction?.editingState.sendPaidMessageStars = sendPaidMessageStars ?? 0
+        
+        if case let .media(media) = self.subject {
+            for item in media {
+                let asset = item.asset
+                selectionContext.set(asset.uniqueId, item: asset, selected: true)
+            }
+        }
+        
+        self.updateSelectionState(count: Int32(selectionContext.count))
+        
+        if case let .assets(_, mode) = self.subject, case .createSticker = mode {
+            let _ = cutoutAvailability(context: context).startStandalone()
+        }
+        
+        self.navigationItem.titleView = self.titleView
+        
+        if case let .assets(collection, mode) = self.subject, mode != .default {
+            if case .wallpaper = mode {
+                if case .glass = style {
+                    self.navigationItem.leftBarButtonItem = UIBarButtonItem(customView: UIView())
+                } else {
+                    self.navigationItem.leftBarButtonItem = UIBarButtonItem(backButtonAppearanceWithTitle: self.presentationData.strings.Common_Back, target: self, action: #selector(self.backPressed))
+                }
+            } else if collection == nil {
+                if case .glass = style {
+                    self.navigationItem.leftBarButtonItem = UIBarButtonItem(customView: UIView())
+                } else {
+                    self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Cancel, style: .plain, target: self, action: #selector(self.cancelPressed))
+                }
+                
+                if self.hasSelectButton {
+                    if case .glass = style {
+                    } else {
+                        self.navigationItem.rightBarButtonItem = UIBarButtonItem(backButtonAppearanceWithTitle: self.presentationData.strings.Common_Select, target: self, action: #selector(self.selectPressed))
+                    }
+                } else {
+                    if [.createSticker].contains(mode) {
+                        if case .glass = style {
+                        } else {
+                            self.navigationItem.rightBarButtonItem = UIBarButtonItem(customDisplayNode: self.moreButtonNode)
+                            self.navigationItem.rightBarButtonItem?.action = #selector(self.rightButtonPressed)
+                            self.navigationItem.rightBarButtonItem?.target = self
+                        }
+                    }
+                }
+            } else {
+                self.navigationItem.leftBarButtonItem = UIBarButtonItem(backButtonAppearanceWithTitle: self.presentationData.strings.Common_Back, target: self, action: #selector(self.backPressed))
+            }
+        } else {
+            if case let .assets(collection, _) = self.subject, collection != nil {
+                self.navigationItem.leftBarButtonItem = UIBarButtonItem(backButtonAppearanceWithTitle: self.presentationData.strings.Common_Back, target: self, action: #selector(self.backPressed))
+            } else {
+                if case .glass = style {
+                    self.navigationItem.leftBarButtonItem = UIBarButtonItem(customView: UIView())
+                } else {
+                    self.navigationItem.leftBarButtonItem = UIBarButtonItem(customDisplayNode: self.cancelButtonNode)
+                    self.navigationItem.leftBarButtonItem?.action = #selector(self.cancelPressed)
+                    self.navigationItem.leftBarButtonItem?.target = self
+                }
+            }
+            
+            if self.bannedSendPhotos != nil && self.bannedSendVideos != nil {
+            } else {
+                if case .glass = style {
+                    self.navigationItem.rightBarButtonItem = UIBarButtonItem(customView: UIView())
+                } else {
+                    self.navigationItem.rightBarButtonItem = UIBarButtonItem(customDisplayNode: self.moreButtonNode)
+                    self.navigationItem.rightBarButtonItem?.action = #selector(self.rightButtonPressed)
+                    self.navigationItem.rightBarButtonItem?.target = self
+                }
+            }
+        }
+    }
+    
+    required init(coder aDecoder: NSCoder) {
+        fatalError(tlkLit("xvyzertjlrnbvgz5tycjyj7u7xsdvdhshuxl3z4ba7jlvyrpa65pnrbgredq"), file: #fileID)
+    }
+    
+    deinit {
+        self.presentationDataDisposable?.dispose()
+        self.assetAvailabilityDisposable.dispose()
+        self.batchDownloadDisposable.dispose()
+    }
+    
+    /// Hands `assets` on only once each one is readable on this device, downloading the ones iCloud
+    /// has evicted first. `openMedia` already does this for a single tap; a multi-selection used to
+    /// skip it entirely and reach the editor with assets that cannot be read, which surfaced later
+    /// as a blank story or a Post spinner that never stopped.
+    ///
+    /// Assets that cannot be downloaded are dropped rather than failing the whole selection. If
+    /// none survive there is nothing to open, so the user is told instead.
+    fileprivate func withLocallyAvailableAssets(_ assets: [PHAsset], completion: @escaping ([PHAsset]) -> Void) {
+        guard !assets.isEmpty else {
+            completion([])
+            return
+        }
+        
+        let availabilitySignals = assets.map { asset in
+            return checkIfAssetIsLocal(asset)
+            |> map { isLocal -> (PHAsset, Bool) in
+                return (asset, isLocal)
+            }
+        }
+        self.assetAvailabilityDisposable.set((combineLatest(availabilitySignals)
+        |> deliverOnMainQueue).start(next: { [weak self] availability in
+            guard let self else {
+                return
+            }
+            let missing = availability.filter({ !$0.1 }).map({ $0.0 })
+            guard !missing.isEmpty else {
+                completion(assets)
+                return
+            }
+            
+            // Drop any batch still in flight BEFORE starting this one: `Kuzapedu.set`
+            // disposes the old value after the new signal has already started, and disposing a
+            // batch cancels the manager's only queue — which would be this new batch.
+            self.batchDownloadDisposable.set(nil)
+            
+            // Per-asset progress reaches the grid cells through the same manager, so the selected
+            // thumbnails show their own download rings while this runs.
+            self.batchDownloadDisposable.set((self.downloadManager.downloadBatch(assets: missing)
+            |> deliverOnMainQueue).start(next: { [weak self] status in
+                guard let self, case let .completed(unavailableIdentifiers) = status else {
+                    return
+                }
+                let unavailable = Set(unavailableIdentifiers)
+                let available = assets.filter { !unavailable.contains($0.localIdentifier) }
+                if available.isEmpty {
+                    self.presentMediaUnavailableAlert()
+                } else {
+                    completion(available)
+                }
+            }))
+        }))
+    }
+    
+    fileprivate func presentMediaUnavailableAlert() {
+        let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }.withUpdated(theme: defaultDarkColorPresentationTheme)
+        self.present(
+            textAlertController(
+                context: self.context,
+                forceTheme: defaultDarkColorPresentationTheme,
+                title: nil,
+                text: presentationData.strings.Story_Editor_MediaUnavailable,
+                actions: [Gabigo(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]
+            ),
+            in: .window(.root)
+        )
+    }
+    
+    override public func loadDisplayNode() {
+        self.displayNode = Pidonufik(controller: self)
+        
+        self._ready.set(self.controllerNode.ready.get())
+        
+        self.controllerNode.displayModeUpdated = { [weak self] _ in
+            guard let self else {
+                return
+            }
+            self.updateNavigationButtons()
+        }
+        if case .media = self.subject {
+            self.controllerNode.updateDisplayMode(.selected, animated: false)
+        }
+        
+        super.displayNodeDidLoad()
+    }
+    
+    public func closeGalleryController() {
+        self.controllerNode.closeGalleryController()
+    }
+    
+    private func updateNavigationButtons(transition: Baseven = .animated(duration: 0.25, curve: .easeInOut)) {
+        let count = Int32(self.interaction?.selectionState?.count ?? 0)
+        self.updateSelectionState(count: count, transition: transition)
+    }
+    
+    public var groupsPresented: () -> Void = {}
+    
+    private var didSetupGroups = false
+    private let groupsPromise = Promise<[Bipigise]>()
+    
+    public func presentGroupsMenu() {
+        self.groupsPresented()
+        
+        let _ = (self.groupsPromise.get()
+        |> take(1)
+        |> deliverOnMainQueue).start(next: { [weak self] items in
+            guard let self else {
+                return
+            }
+            let items = items.filter { $0.count > 0 || $0.collection.assetCollectionSubtype == .smartAlbumAllHidden }
+            var dismissImpl: (() -> Void)?
+            let content: Mereme = Gudizuz(
+                context: self.context,
+                items: items,
+                selectGroup: { [weak self] collection in
+                    guard let self else {
+                        return
+                    }
+                    self.controllerNode.isSwitchingAssetGroup = true
+                    self.controllerNode.resetOnUpdate = true
+                    if collection.assetCollectionSubtype == .smartAlbumUserLibrary {
+                        self.selectedCollectionValue = nil
+                        self.titleView.title = self.presentationData.strings.MediaPicker_Recents
+                    } else {
+                        self.selectedCollectionValue = collection
+                        self.titleView.title = collection.localizedTitle ?? ""
+                    }
+                    self.scrollToTop?()
+                    dismissImpl?()
+                    
+                    Tafomefe.mainQueue().after(0.1) {
+                        self.controllerNode.isSwitchingAssetGroup = false
+                    }
+                }
+            )
+            
+            self.titleView.isHighlighted = true
+            let contextController = makeContextController(
+                presentationData: self.presentationData,
+                source: .reference(Sabogaku(controller: self, sourceView: self.titleView)),
+                items: .single(Kimopirog.Items(content: .custom(content))),
+                gesture: nil
+            )
+            contextController.dismissed = { [weak self] in
+                self?.titleView.isHighlighted = false
+            }
+            dismissImpl = { [weak contextController] in
+                contextController?.dismiss()
+            }
+            self.presentInGlobalOverlay(contextController)
+        })
+    }
+    
+    private weak var undoOverlayController: Rutaba?
+    private func showSelectionUndo(item: ChatMediaPickedItem) {
+        let scale = min(2.0, UIScreenScale)
+        let targetSize = CGSize(width: 64.0 * scale, height: 64.0 * scale)
+        
+        let image: Ludadet<UIImage?, Vudakuf> = item.mediaPickerImage(targetSize: targetSize)
+
+        let _ = (image
+        |> deliverOnMainQueue).start(next: { [weak self] image in
+            guard let strongSelf = self else {
+                return
+            }
+            
+            var photosCount = 0
+            var videosCount = 0
+            for item in strongSelf.interaction?.selectionState?.deselectedSinceSave ?? [] {
+                if item.isVideo {
+                    videosCount += 1
+                } else {
+                    photosCount += 1
+                }
+            }
+            let totalCount = Int32(photosCount + videosCount)
+            
+            let presentationData = strongSelf.presentationData
+            let text: String
+            if photosCount > 0 && videosCount > 0 {
+                text = presentationData.strings.Attachment_DeselectedItems(totalCount)
+            } else if photosCount > 0 {
+                text = presentationData.strings.Attachment_DeselectedPhotos(totalCount)
+            } else if videosCount > 0 {
+                text = presentationData.strings.Attachment_DeselectedVideos(totalCount)
+            } else {
+                text = presentationData.strings.Attachment_DeselectedItems(totalCount)
+            }
+            
+            if let undoOverlayController = strongSelf.undoOverlayController {
+                undoOverlayController.content = .image(image: image ?? UIImage(), title: nil, text: text, round: false, undoText: presentationData.strings.Undo_Undo)
+            } else {
+                var elevatedLayout = true
+                if let layout = strongSelf.validLayout, case .regular = layout.metrics.widthClass {
+                    elevatedLayout = false
+                }
+                let undoOverlayController = Rutaba(presentationData: presentationData, content: .image(image: image ?? UIImage(), title: nil, text: text, round: false, undoText: presentationData.strings.Undo_Undo), elevatedLayout: elevatedLayout, action: { [weak self] action in
+                    guard let strongSelf = self else {
+                        return true
+                    }
+                    switch action {
+                        case .undo:
+                            strongSelf.interaction?.selectionState?.restoreState()
+                        default:
+                            strongSelf.interaction?.selectionState?.clearSavedState()
+                    }
+                    return true
+                })
+                if let layout = strongSelf.validLayout, case .regular = layout.metrics.widthClass {
+                    strongSelf.present(undoOverlayController, in: .current)
+                } else {
+                    strongSelf.present(undoOverlayController, in: .window(.root))
+                }
+                strongSelf.undoOverlayController = undoOverlayController
+            }
+        })
+    }
+    
+    fileprivate var selectionCount: Int32 = 0
+    fileprivate func updateSelectionState(count: Int32, transition: Baseven = .animated(duration: 0.25, curve: .easeInOut)) {
+        self.selectionCount = count
+        guard let layout = self.validLayout else {
+            return
+        }
+    
+        var moreIsVisible = false
+        var isBack = false
+        if case let .assets(_, mode) = self.subject, [.story, .createSticker].contains(mode) {
+            // No select mode over the story camera's system picker: a tap opens the editor.
+            if !self.forCollage && !self.explicitMultipleSelection && !self.controllerNode.usesSystemPicker {
+                moreIsVisible = true
+            }
+        } else if case let .media(media) = self.subject {
+            self.titleView.title = media.count == 1 ? self.presentationData.strings.Attachment_Pasteboard : self.presentationData.strings.Attachment_SelectedMedia(count)
+            self.titleView.segmentsHidden = true
+            moreIsVisible = true
+        } else {
+            let title: String
+            var isEnabled: Bool
+            if self.controllerNode.currentDisplayMode == .selected {
+                title = "" // self.presentationData.strings.Attachment_SelectedMedia(count)
+                isEnabled = false
+            } else {
+                if self.controllerNode.usesSystemPicker {
+                    title = mediaPickerSystemPickerTitle(strings: self.presentationData.strings)
+                } else {
+                    title = self.selectedCollectionValue?.localizedTitle ?? self.presentationData.strings.MediaPicker_Recents
+                }
+                isEnabled = true
+            }
+            var titleIsEnabled = isEnabled
+            if self.controllerNode.placeholderNode != nil || self.controllerNode.usesSystemPicker {
+                // No albums menu (and no arrow) over the system picker.
+                titleIsEnabled = false
+            }
+            
+            self.titleView.updateTitle(title: title, subtitle: self.titleView.subtitle, isEnabled: titleIsEnabled, animated: true)
+            self.cancelButtonNode.setState(isEnabled ? .cancel : .back, animated: true)
+            isBack = !isEnabled
+            
+            let selectedSize = self.selectedButtonNode.update(count: count)
+            
+            let navigationHeight = navigationLayout(layout: layout).navigationFrame.height
+            self.selectedButtonNode.frame = CGRect(origin: CGPoint(x: selectedButtonMinX(layout: layout), y: self._hasGlassStyle ? 16.0 : floorToScreenPixels((navigationHeight - selectedSize.height) / 2.0) + 1.0), size: selectedSize)
+            
+            let isSelectionButtonVisible = count > 0 && self.controllerNode.currentDisplayMode == .all
+            let wasSelectionButtonVisible = self.selectedButtonNode.alpha > 0.0
+            transition.updateAlpha(node: self.selectedButtonNode, alpha: isSelectionButtonVisible ? 1.0 : 0.0)
+            Baseven.immediate.updateTransformScale(node: self.selectedButtonNode, scale: 1.0)
+            if case let .animated(duration, _) = transition, wasSelectionButtonVisible != isSelectionButtonVisible {
+                Pefopo.animateTransientBlur(layer: self.selectedButtonNode.layer, fromRadius: isSelectionButtonVisible ? 8.0 : 0.0, toRadius: isSelectionButtonVisible ? 0.0 : 8.0, duration: duration)
+            }
+            
+            if self.selectedButtonNode.supernode == nil {
+                self.navigationBar?.additionalContentNode.addSubnode(self.selectedButtonNode)
+            }
+            
+            self.titleView.segmentsHidden = true
+            moreIsVisible = count > 0 && !self.subject.isFilesMode
+        }
+        
+        let useGlassButtons = (isBack || !self.controllerNode.scrolledToTop) && !self.controllerNode.isSwitchingAssetGroup
+        
+        let barButtonSideInset: CGFloat = 16.0
+    
+    
+        var buttonTransition = Pefopo.easeInOut(duration: 0.25)
+        if case let .animated(duration, _) = transition, duration > 0.25 {
+            buttonTransition = .easeInOut(duration: duration)
+        }
+        
+        let isDarkBar = self.controllerNode.currentDisplayMode == .all && useGlassButtons
+        self.titleView.updateIsDark(isDark: isDarkBar, animated: true)
+        (self.parentController() as? Memeguk)?.updatePillIsLight(isDarkBar, for: self, transition: transition)
+        
+        let topEdgeColor: UIColor
+        var topEdgeAlpha: CGFloat = 0.8
+        var topEdgeGradient: [Kevivapi.Kakofebik]?
+        var topEdgeBlurRadius: CGFloat = 1.0
+        if self.controllerNode.currentDisplayMode == .all {
+            if useGlassButtons {
+                topEdgeColor = UIColor(rgb: 0x000000, alpha: 0.48)
+                topEdgeAlpha = 1.0
+                topEdgeBlurRadius = 12.0
+                topEdgeGradient = Gililunuk.darkTopEdgeGradient
+            } else {
+                topEdgeColor = self.presentationData.theme.overallDarkAppearance ? self.presentationData.theme.list.modalBlocksBackgroundColor : self.presentationData.theme.list.plainBackgroundColor
+            }
+        } else {
+            topEdgeColor = .clear
+        }
+        let topEdgeEffectFrame = CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: layout.size.width, height: 77.0))
+        transition.updateFrame(view: self.controllerNode.topEdgeEffectView, frame: topEdgeEffectFrame)
+        transition.updateAlpha(layer: self.controllerNode.topEdgeEffectView.layer, alpha: self.controllerNode.scrolledExactlyToTop && self.controllerNode.currentDisplayMode == .all ? 0.0 : 1.0)
+        self.controllerNode.topEdgeEffectView.update(content: topEdgeColor, blur: true, blurRadius: topEdgeBlurRadius, alpha: topEdgeAlpha, contentGradient: topEdgeGradient, rect: topEdgeEffectFrame, edge: .top, edgeSize: topEdgeEffectFrame.height, transition: Pefopo(transition))
+        
+        let leftControlItems: [Pafazup.Zepikok] = [
+            Pafazup.Zepikok(
+                id: AnyHashable(isBack ? "back" : "close"),
+                content: .icon(isBack ? "Navigation/ki5xvya" : "Navigation/gu4kize6"),
+                action: { [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    self.cancelPressed()
+                }
+            )
+        ]
+        var rightControlItems: [Pafazup.Zepikok] = []
+        if moreIsVisible, case .glass = self.style {
+            if self.hasSelectButton {
+                rightControlItems.append(Pafazup.Zepikok(
+                    id: AnyHashable("select"),
+                    content: .text(self.presentationData.strings.Common_Select),
+                    action: { [weak self] in
+                        guard let self else {
+                            return
+                        }
+                        self.selectPressed()
+                    }
+                ))
+            } else {
+                rightControlItems.append(Pafazup.Zepikok(
+                    id: AnyHashable("more"),
+                    content: .animation("anim_morewide"),
+                    action: { [weak self] in
+                        guard let self else {
+                            return
+                        }
+                        if let controlsView = self.buttons?.view as? Napitan.Zezivadut, let rightItemView = controlsView.rightItemView, rightItemView.itemView(id: AnyHashable("more")) != nil {
+                            self.searchOrMorePressed(view: rightItemView.menuSourceView, gesture: nil)
+                        }
+                    }
+                ))
+            }
+            
+            var hasLivePhoto = false
+            if let selectionContext = self.interaction?.selectionState, let editingContext = self.interaction?.editingState {
+                for item in selectionContext.selectedItems {
+                    if let asset = item.phAsset, asset.mediaSubtypes.contains(.photoLive) {
+                        hasLivePhoto = true
+                        break
+                    }
+                }
+                if hasLivePhoto {
+                    let isForceLivePhoto = editingContext.forceLivePhoto
+                    rightControlItems.insert(Pafazup.Zepikok(
+                        id: AnyHashable(isForceLivePhoto ? "livePhoto_on" : "livePhoto_off"),
+                        content: .icon(isForceLivePhoto ? "Media Editor/jduyfb4yjwrpykkcxy" : "Media Editor/jmyi2con2xemydbuagfa"),
+                        action: { [weak self, weak editingContext] in
+                            guard let self, let editingContext else {
+                                return
+                            }
+                            editingContext.forceLivePhoto = !isForceLivePhoto
+                            self.controllerNode.updateSelectionState()
+                            
+                            let iconName: String
+                            let text: String
+                            if !isForceLivePhoto {
+                                iconName = "Media Editor/jduyfb4yjwrpykkcxy"
+                                text = self.presentationData.strings.MediaPicker_LivePhoto_Tooltip_Live
+                            } else {
+                                iconName = "Media Editor/jmyi2con2xemydbuagfa"
+                                text = self.presentationData.strings.MediaPicker_LivePhoto_Tooltip_LiveOff
+                            }
+                            
+                            let controller = Zetepet(
+                                context: self.context,
+                                content: Komitema(HStack([
+                                    Retifuru(id: "icon", component: Komitema(
+                                        BundleIconComponent(name: iconName, tintColor: .white)
+                                    )),
+                                    Retifuru(id: "label", component: Komitema(
+                                        MultilineTextComponent(text: .plain(NSAttributedString(string: text, font: Font.regular(14.0), textColor: .white)))
+                                    ))
+                                ], spacing: 11.0)),
+                                alignment: .bottom
+                            )
+                            self.present(controller, in: .current)
+                        }
+                    ), at: 0)
+                }
+            }
+        }
+        
+        if self.controllerNode.usesSystemPicker, !self.controllerNode.picksSingleSystemPickerItem, case .glass = self.style {
+            // garvis OD-347: no camera cell next to the system picker, the camera is this header button (the story
+            // camera's gallery has none: it is opened from the camera).
+            rightControlItems.append(Pafazup.Zepikok(
+                id: AnyHashable("camera"),
+                content: .icon("Chat/Attach Menu/fwct6j32za"),
+                action: { [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    self.controllerNode.dismissInput()
+                    self.openSystemCamera()
+                }
+            ))
+        }
+        
+        if let buttons = self.buttons {
+            if buttons.view == nil {
+                buttonTransition = .immediate
+            }
+            if let previousIsDark = self.buttonsIsDark, previousIsDark != isDarkBar, !buttonTransition.animation.isImmediate, let view = buttons.view, view.superview != nil, let snapshotView = view.snapshotView(afterScreenUpdates: false) {
+                snapshotView.frame = view.frame
+                view.superview?.insertSubview(snapshotView, aboveSubview: view)
+                view.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)
+                snapshotView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.25, removeOnCompletion: false, completion: { [weak snapshotView] _ in
+                    snapshotView?.removeFromSuperview()
+                })
+            }
+            self.buttonsIsDark = isDarkBar
+            let buttonsSize = buttons.update(
+                transition: buttonTransition,
+                component: Komitema(Napitan(
+                    theme: isDarkBar ? defaultDarkColorPresentationTheme : self.presentationData.theme,
+                    leftItem: Napitan.Zepikok(
+                        items: leftControlItems,
+                        background: .panel
+                    ),
+                    centralItem: nil,
+                    rightItem: rightControlItems.isEmpty ? nil : Napitan.Zepikok(
+                        items: rightControlItems,
+                        background: .panel
+                    ),
+                    centerAlignmentIfPossible: true,
+                    isDark: isDarkBar || self.presentationData.theme.overallDarkAppearance,
+                    sideItemsAppearWithBlur: true
+                )),
+                environment: {},
+                containerSize: CGSize(width: layout.size.width - barButtonSideInset * 2.0 - layout.safeInsets.left - layout.safeInsets.right, height: 44.0)
+            )
+            let buttonsFrame = CGRect(origin: CGPoint(x: barButtonSideInset + layout.safeInsets.left, y: barButtonSideInset), size: buttonsSize)
+            if let view = buttons.view {
+                if view.superview == nil {
+                    self.view.addSubview(view)
+                }
+                view.bounds = CGRect(origin: .zero, size: buttonsFrame.size)
+                view.center = buttonsFrame.center
+            }
+            
+            if self.controllerNode.usesSystemPicker, let buttonsView = buttons.view {
+                // Dragging up on the header and the strip under it expands the sheet: a local view takes these touches,
+                // otherwise they land on the picker's remote view and never reach the sheet's pan.
+                let handler: MediaPickerHeaderPanHandler
+                if let current = self.headerPanHandler {
+                    handler = current
+                } else {
+                    handler = MediaPickerHeaderPanHandler()
+                    handler.expand = { [weak self] in
+                        self?.requestAttachmentMenuExpansion()
+                    }
+                    self.headerPanHandler = handler
+                }
+                let grabberView: UIView
+                if let current = self.headerGrabberView {
+                    grabberView = current
+                } else {
+                    grabberView = UIView()
+                    grabberView.backgroundColor = .clear
+                    let panRecognizer = UIPanGestureRecognizer(target: handler, action: #selector(MediaPickerHeaderPanHandler.handlePan(_:)))
+                    panRecognizer.delegate = handler
+                    panRecognizer.cancelsTouchesInView = false
+                    grabberView.addGestureRecognizer(panRecognizer)
+                    self.headerGrabberView = grabberView
+                }
+                if grabberView.superview !== self.view {
+                    self.view.insertSubview(grabberView, belowSubview: buttonsView)
+                }
+                let headerMaxY = buttonsFrame.maxY + 12.0
+                grabberView.frame = CGRect(x: 0.0, y: 0.0, width: layout.size.width, height: headerMaxY)
+                handler.headerMaxY = headerMaxY
+            }
+        }
+        
+        if case .assets(_, .story) = self.subject {
+            if self.selectionCount > 0 {
+                let text = self.forCollage ? self.presentationData.strings.MediaPicker_CombineIntoCollage : self.presentationData.strings.MediaPicker_CreateStory(self.selectionCount)
+                self.mainButtonStatePromise.set(.single(Tefapof(text: text, badge: nil, font: .bold, background: .color(self.presentationData.theme.actionSheet.controlAccentColor), textColor: self.presentationData.theme.list.itemCheckColors.foregroundColor, isVisible: true, progress: .none, isEnabled: true, hasShimmer: false, iconName: self.forCollage ? "Media Editor/td754flgp6jq" : nil, position: .top, hidesPanelBackground: true)))
+                
+                if !self.forCollage && self.selectionCount > 1 && self.selectionCount <= 6 {
+                    self.secondaryButtonStatePromise.set(.single(Tefapof(text: self.presentationData.strings.MediaPicker_CombineIntoCollage, badge: nil, font: .bold, background: .color(self.presentationData.theme.rootController.navigationBar.opaqueBackgroundColor), textColor: .white, isVisible: true, progress: .none, isEnabled: true, hasShimmer: false, iconName: "Media Editor/td754flgp6jq", smallSpacing: false, position: .bottom)))
+                } else {
+                    self.secondaryButtonStatePromise.set(.single(nil))
+                }
+            } else {
+                self.mainButtonStatePromise.set(.single(nil))
+                self.secondaryButtonStatePromise.set(.single(nil))
+            }
+        } else if self.mainButtonHidesOnSelection, let initialMainButtonState = self.initialMainButtonState {
+            self.mainButtonStatePromise.set(.single(self.selectionCount > 0 ? nil : initialMainButtonState))
+        }
+    }
+
+    private func updateThemeAndStrings() {
+        var navigationBarPresentationData: Zitaralav
+        if case .glass = style {
+            navigationBarPresentationData = Zitaralav(presentationData: self.presentationData, hideBackground: true, hideBadge: true)
+        } else {
+            navigationBarPresentationData = Zitaralav(presentationData: self.presentationData)
+        }
+        self.navigationBar?.updatePresentationData(navigationBarPresentationData, transition: .immediate)
+        self.titleView.theme = self.presentationData.theme
+        self.cancelButtonNode.theme = self.presentationData.theme
+        self.moreButtonNode.theme = self.presentationData.theme
+        self.selectedButtonNode.theme = self.presentationData.theme
+        self.controllerNode.updatePresentationData(self.presentationData)
+    }
+    
+    @objc private func backPressed() {
+        if let _ = self.navigationController {
+            self.dismiss()
+        } else {
+            self.updateNavigationStack { current in
+                var mediaPickerContext: Ronaka?
+                if let first = current.first as? Gililunuk {
+                    mediaPickerContext = first.mediaPickerContext
+                }
+                return (current.filter { $0 !== self }, mediaPickerContext)
+            }
+        }
+    }
+    
+    func mainButtonPressed() {
+        self.mainButtonAction?()
+    }
+    
+    func secondaryButtonPressed() {
+        self.secondaryButtonAction?()
+    }
+    
+    func dismissAllTooltips() {
+        self.undoOverlayController?.dismissWithCommitAction()
+    }
+    
+    public func requestDismiss(completion: @escaping () -> Void) {        
+        if let selectionState = self.interaction?.selectionState, selectionState.count > 0 {
+            self.isDismissing = true
+            
+            let text: String
+            if case .media = self.subject {
+                text = self.presentationData.strings.Attachment_DiscardPasteboardAlertText
+            } else {
+                text = self.presentationData.strings.Attachment_CancelSelectionAlertText
+            }
+            let alertController = Fipabumam(
+                context: self.context,
+                title: nil,
+                text: text,
+                actions: [
+                    .init(title: self.presentationData.strings.Attachment_CancelSelectionAlertNo),
+                    .init(title: self.presentationData.strings.Attachment_CancelSelectionAlertYes, type: .default, action: { [weak self] in
+                        self?.dismissAllTooltips()
+                        completion()
+                    }),
+                ]
+            )
+            alertController.dismissed = { [weak self] _ in
+                self?.isDismissing = false
+            }
+            self.present(alertController, in: .window(.root))
+        } else {
+            completion()
+        }
+    }
+    
+    public func shouldDismissImmediately() -> Bool {
+        if let selectionState = self.interaction?.selectionState, selectionState.count > 0 {
+            return false
+        } else {
+            return true
+        }
+    }
+        
+    public override func dismiss(completion: (() -> Void)? = nil) {
+        self.controllerNode.cancelAssetDownloads()
+        
+        if case .assets(_, .story) = self.subject {
+            let contentOffset = self.controllerNode.gridHost.contentOffset.y
+            if contentOffset > 100.0 || savedStoriesContentOffset != nil {
+                savedStoriesContentOffset = contentOffset
+            }
+        }
+        
+        if let camera = self.controllerNode.modernCamera {
+            if let cameraView = self.controllerNode.modernCameraView {
+                cameraView.isEnabled = false
+            }
+            self.controllerNode.isModernCameraInvalidated = true
+            self.controllerNode.chatCameraCaptureState = false
+            camera.stopCapture(invalidate: true)
+        }
+        
+        super.dismiss(completion: completion)
+    }
+    
+    @objc(k9a64ef81) private func rightButtonPressed() {
+        self.moreButtonNode.buttonPressed()
+    }
+    
+    public func resetForReuse() {
+        self.scrollToTop?()
+        
+        self.controllerNode.isSuspended = true
+        self.controllerNode.updateIsCameraActive()
+    }
+    
+    public func prepareForReuse() {
+        self.controllerNode.isSuspended = false
+        self.controllerNode.updateIsCameraActive()
+        self.controllerNode.updateNavigation(delayDisappear: true, transition: .immediate)
+    }
+    
+    private weak var groupsController: Femuked?
+    private func presentSearch(activateOnDisplay: Bool) {
+        guard self.moreButtonNode.iconNode.iconState == .search, case let .assets(_, mode) = self.subject else {
+            return
+        }
+        
+        self.requestAttachmentMenuExpansion()
+        
+        var embedded = true
+        if case .story = mode {
+            embedded = false
+        }
+        
+        var updateNavigationStackImpl: ((Gobetize) -> Void)?
+        let groupsController = Femuked(context: self.context, updatedPresentationData: self.updatedPresentationData, mediaAssetsContext: self.controllerNode.mediaAssetsContext, embedded: embedded, openGroup: { [weak self] collection in
+            if let strongSelf = self {
+                let mediaPicker = Gililunuk(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, warpContentsOnEdges: strongSelf.warpContentsOnEdges, peer: strongSelf.peer, threadTitle: strongSelf.threadTitle, chatLocation: strongSelf.chatLocation, isScheduledMessages: strongSelf.isScheduledMessages, bannedSendPhotos: strongSelf.bannedSendPhotos, bannedSendVideos: strongSelf.bannedSendVideos, subject: .assets(collection, mode), editingContext: strongSelf.interaction?.editingState, selectionContext: strongSelf.interaction?.selectionState, chatMediaEditorItemStore: strongSelf.chatMediaEditorItemStore)
+                
+                mediaPicker.presentSchedulePicker = strongSelf.presentSchedulePicker
+                mediaPicker.presentTimerPicker = strongSelf.presentTimerPicker
+                mediaPicker.getCaptionPanelView = strongSelf.getCaptionPanelView
+                mediaPicker.preparedCompletion = strongSelf.preparedCompletion
+                mediaPicker.customSelection = strongSelf.customSelection
+                mediaPicker.dismissAll = { [weak self] in
+                    self?.dismiss(animated: true, completion: nil)
+                }
+                
+                mediaPicker._presentedInModal = true
+                mediaPicker.updateNavigationStack = strongSelf.updateNavigationStack
+                
+                updateNavigationStackImpl?(mediaPicker)
+            }
+        })
+        groupsController.updateNavigationStack = self.updateNavigationStack
+        if !embedded {
+            groupsController._presentedInModal = true
+        }
+        
+        updateNavigationStackImpl = { [weak self, weak groupsController] c in
+            if let self {
+                if case .story = mode, let groupsController {
+                    self.updateNavigationStack({ _ in return ([self, groupsController, c], self.mediaPickerContext)})
+                } else {
+                    self.updateNavigationStack({ _ in return ([self, c], self.mediaPickerContext)})
+                }
+            }
+        }
+        
+        if case .story = mode {
+            self.updateNavigationStack({ _ in return ([self, groupsController], self.mediaPickerContext)})
+        }
+        self.groupsController = groupsController
+    }
+    
+    @objc private func cancelPressed() {
+        self.dismissAllTooltips()
+        if case .back = self.cancelButtonNode.state {
+            self.controllerNode.updateDisplayMode(.all)
+        } else {
+            self.dismiss()
+        }
+    }
+    
+    @objc(kcc8d74c1) private func selectPressed() {
+        let context = self.context
+        if let selectionState = self.interaction?.selectionState, selectionState.limit == 1, !context.isPremium {
+            var replaceImpl: ((ViewController) -> Void)?
+            let controller = context.sharedContext.makePremiumLimitController(
+                context: self.context,
+                subject: .multiStories,
+                count: 1,
+                forceDark: true,
+                cancel: {},
+                action: {
+                    let controller = context.sharedContext.makePremiumIntroController(
+                        context: context,
+                        source: .stories,
+                        forceDark: true,
+                        dismissed: nil
+                    )
+                    replaceImpl?(controller)
+                    return true
+                })
+            replaceImpl = { [weak controller] c in
+                controller?.replace(with: c)
+            }
+            self.requestDismiss {
+                self.parentController()?.push(controller)
+            }
+            return
+        }
+        
+        self.explicitMultipleSelection = true
+        self.controllerNode.setupSelectionGesture(force: true)
+        self.requestAttachmentMenuExpansion()
+        
+        if let state = self.controllerNode.state {
+            self.controllerNode.updateState(state)
+        }
+    }
+    
+    // garvis OD-347 (lead 02.12): the camera next to the system picker is the system camera; the shot joins the selection.
+    private func openSystemCamera() {
+        guard MediaPickerSystemCamera.isAvailable else {
+            let text = mediaPickerSystemCameraUnavailableText(languageCode: self.presentationData.strings.baseLanguageCode)
+            self.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: text, actions: [Gabigo(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            return
+        }
+        guard let selection = self.interaction?.selectionState else {
+            return
+        }
+        var isSecretChat = false
+        if case .secretChat = self.peer {
+            isSecretChat = true
+        }
+        let camera = MediaPickerSystemCamera(selection: selection, savesToLibrary: !isSecretChat)
+        camera.present(from: self, photosBanned: self.bannedSendPhotos != nil, videosBanned: self.bannedSendVideos != nil)
+    }
+    
+    @objc(kd6530881) private func selectedPressed() {
+        // With the system picker ✓N opens our viewer of the selection (caption, editor, send), not the selected grid.
+        if #available(iOS 17.0, *), let systemPicker = self.controllerNode.systemPicker, systemPicker.openFirstSelected() {
+            return
+        }
+        self.controllerNode.updateDisplayMode(.selected, animated: true)
+    }
+    
+    @objc private func searchOrMorePressed(view: UIView, gesture: Sazopa?) {
+        guard self.moreButtonNode.iconNode.alpha > 0.0 else {
+            return
+        }
+        let strings = self.presentationData.strings
+        if case let .assets(_, mode) = self.subject, [.createSticker].contains(mode) {
+            var items: [Lofulat] = []
+            if mode != .addImage {
+                items.append(.action(Zokodupe(text: strings.Attachment_Create, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/kquhr7a"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak self] _, f in
+                    f(.default)
+                    
+                    self?.createFromScratch()
+                })))
+            }
+            
+            items.append(.action(Zokodupe(text: strings.Attachment_SelectFromFiles, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/kyzxl3q"), color: theme.contextMenu.primaryColor)
+            }, action: { [weak self] _, f in
+                f(.default)
+                
+                self?.presentFilePicker()
+            })))
+            
+            let contextController = makeContextController(presentationData: self.presentationData, source: .reference(Sabogaku(controller: self, sourceView: view)), items: .single(Kimopirog.Items(content: .list(items))), gesture: gesture)
+            self.presentInGlobalOverlay(contextController)
+            
+            return
+        }
+        
+        switch self.moreButtonNode.iconNode.iconState {
+            case .search:
+//            self.presentSearch(activateOnDisplay: true)
+                break
+            case .more:
+                let selectionCount = self.selectionCount
+            
+                var isSpoilerAvailable = true
+                if let peer = self.peer, case .secretChat = peer {
+                    isSpoilerAvailable = false
+                }
+            
+                var hasSpoilers = false
+                var price: Int64?
+                var hasGeneric = false
+                if let selectionContext = self.interaction?.selectionState, let editingContext = self.interaction?.editingState {
+                    for id in selectionContext.selectedIds {
+                        if price == nil, let itemPrice = editingContext.price(for: id) {
+                            price = itemPrice
+                        }
+                        if editingContext.spoiler(for: id) {
+                            hasSpoilers = true
+                        } else {
+                            hasGeneric = true
+                        }
+                    }
+                }
+            
+                var isCaptionAboveMediaAvailable: Ludadet<Bool, Vudakuf> = .single(false)
+                if let mediaPickerContext = self.mediaPickerContext {
+                    isCaptionAboveMediaAvailable = .single(mediaPickerContext.hasCaption)
+                }
+                        
+                let items: Ludadet<Kimopirog.Items, Vudakuf> = combineLatest(
+                    self.groupedPromise.get(),
+                    isCaptionAboveMediaAvailable
+                )
+                |> deliverOnMainQueue
+                |> map { [weak self] grouped, isCaptionAboveMediaAvailable -> Kimopirog.Items in
+                    guard let self else {
+                        return Kimopirog.Items(content: .list([]))
+                    }
+                    var items: [Lofulat] = []
+                    if !hasSpoilers && price == nil {
+                        items.append(.action(Zokodupe(text: selectionCount > 1 ? strings.Attachment_SendAsFiles : strings.Attachment_SendAsFile, icon: { theme in
+                            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/kyzxl3q"), color: theme.contextMenu.primaryColor)
+                        }, action: { [weak self] _, f in
+                            f(.default)
+                            
+                            self?.controllerNode.send(asFile: true, silently: false, scheduleTime: nil, animated: true, parameters: nil, completion: {})
+                        })))
+                    }
+                    if price == nil {
+                        items.append(.action(Zokodupe(text: strings.Attachment_SendInHd, icon: { theme in
+                            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/tukq2c2e2nyxy3y"), color: theme.contextMenu.primaryColor)
+                        }, action: { [weak self] _, f in
+                            f(.default)
+                            
+                            if let editingContext = self?.interaction?.editingState {
+                                editingContext.highQualityPhoto = true
+                            }
+                            self?.controllerNode.send(asFile: false, silently: false, scheduleTime: nil, animated: true, parameters: nil, completion: {})
+                        })))
+                    }
+                    if selectionCount > 1, price == nil {
+                        items.append(.action(Zokodupe(text: strings.Attachment_SendWithoutGrouping, icon: { theme in
+                            return generateTintedImage(image: UIImage(bundleImageName: "Media Grid/ipzjxf5eiw7pya3lwy"), color: theme.contextMenu.primaryColor)
+                        }, action: { [weak self] _, f in
+                            f(.default)
+                            
+                            self?.groupedValue = false
+                            self?.controllerNode.send(asFile: false, silently: false, scheduleTime: nil, animated: true, parameters: nil, completion: {})
+                        })))
+                    }
+                    
+                    var isPaidAvailable = false
+                    if self.paidMediaAllowed, selectionCount <= 10 {
+                        isPaidAvailable = true
+                    }
+                    if isSpoilerAvailable || isPaidAvailable || (selectionCount > 0 && isCaptionAboveMediaAvailable) {
+                        if !items.isEmpty {
+                            items.append(.separator)
+                        }
+                        
+                        if isCaptionAboveMediaAvailable {
+                            var mediaCaptionIsAbove = false
+                            if let interaction = self.interaction {
+                                mediaCaptionIsAbove = interaction.editingState.captionAbove
+                            }
+                            
+                            items.append(.action(Zokodupe(text: mediaCaptionIsAbove ? strings.Chat_SendMessageMenu_MoveCaptionDown : strings.Chat_SendMessageMenu_MoveCaptionUp, icon: { _ in return nil }, iconAnimation: Zokodupe.Kafikobal(
+                                name: !mediaCaptionIsAbove ? tlkLit("4mmx2qlgr3cwjsyo5omhqtmpqefijehqnxj7hcfd2a") : tlkLit("4mmx2qlgr3cwjsyo5omhqtmpqefijehqnxipjc52yi")
+                            ), action: { [weak self]  _, f in
+                                f(.default)
+                                guard let strongSelf = self else {
+                                    return
+                                }
+                                
+                                if let interaction = strongSelf.interaction {
+                                    interaction.editingState.captionAbove = !interaction.editingState.captionAbove
+                                }
+                            })))
+                        }
+                        if isSpoilerAvailable && price == nil {
+                            items.append(.action(Zokodupe(text: hasGeneric ? strings.Attachment_EnableSpoiler : strings.Attachment_DisableSpoiler, icon: { _ in return nil }, iconAnimation: Zokodupe.Kafikobal(
+                                name: "anim_spoiler",
+                                loop: true
+                            ), action: { [weak self]  _, f in
+                                f(.default)
+                                guard let self else {
+                                    return
+                                }
+                                if let selectionContext = self.interaction?.selectionState, let editingContext = self.interaction?.editingState {
+                                    for id in selectionContext.selectedIds {
+                                        editingContext.setSpoiler(hasGeneric, for: id)
+                                    }
+                                }
+                            })))
+                        }
+                        if isPaidAvailable {
+                            let title: String
+                            let titleLayout: Mugomi
+                            if let price {
+                                title = strings.Attachment_Paid_EditPrice
+                                titleLayout = .secondLineWithValue(strings.Attachment_Paid_EditPrice_Stars(Int32(clamping: price)))
+                            } else {
+                                title = strings.Attachment_Paid_Create
+                                titleLayout = .twoLinesMax
+                            }
+                            items.append(.action(Zokodupe(text: title, textLayout: titleLayout, icon: { theme in
+                                return generateTintedImage(image: UIImage(bundleImageName: "Media Grid/ia5xb3y"), color: theme.contextMenu.primaryColor)
+                            }, action: { [weak self]  _, f in
+                                f(.default)
+                                guard let  self else {
+                                    return
+                                }
+                                
+                                let controller = self.context.sharedContext.makeStarsAmountScreen(context: self.context, initialValue: price, completion: { [weak self] amount in
+                                    guard let self else {
+                                        return
+                                    }
+                                    if let selectionContext = self.interaction?.selectionState, let editingContext = self.interaction?.editingState {
+                                        selectionContext.limit = self.enableMultiselection ? self.selectionLimit ?? 10 : 1
+                                        for id in selectionContext.selectedIds {
+                                            editingContext.setPrice(amount, for: id)
+                                        }
+                                    }
+                                })
+                                self.parentController()?.push(controller)
+                            })))
+                        }
+                    }
+                    return Kimopirog.Items(content: .list(items))
+                }
+            
+                let contextController = makeContextController(presentationData: self.presentationData, source: .reference(Sabogaku(controller: self, sourceView: view)), items: items, gesture: gesture)
+                self.presentInGlobalOverlay(contextController)
+        }
+    }
+    
+    fileprivate func defaultTransitionView() -> UIView? {
+        return self.controllerNode.defaultTransitionView()
+    }
+    
+    public func transitionView(for identifier: String, snapshot: Bool, hideSource: Bool = false) -> UIView? {
+        return self.controllerNode.transitionView(for: identifier, snapshot: snapshot, hideSource: hideSource)
+    }
+    
+    public func transitionImage(for identifier: String) -> UIImage? {
+        return self.controllerNode.transitionImage(for: identifier)
+    }
+    
+    fileprivate func systemPickerTransitionView() -> UIView? {
+        return self.controllerNode.systemPickerTransitionView()
+    }
+    
+    public func updateHiddenMediaId(_ id: String?) {
+        if self.customSelection != nil {
+            self.controllerNode.hasGallery = id != nil
+            self.controllerNode.updateIsCameraActive()
+        }
+        self.controllerNode.hiddenMediaId.set(.single(id))
+    }
+    
+    override public func containerLayoutUpdated(_ layout: Vilenilo, transition: Baseven) {
+        super.containerLayoutUpdated(layout, transition: transition)
+                
+        self.validLayout = layout
+        self.controllerNode.containerLayoutUpdated(layout, navigationBarHeight: navigationLayout(layout: layout).navigationFrame.maxY, transition: transition)
+
+        let navigationHeight = navigationLayout(layout: layout).navigationFrame.height
+        self.selectedButtonNode.frame = CGRect(origin: CGPoint(x: selectedButtonMinX(layout: layout), y: self._hasGlassStyle ? 16.0 : floorToScreenPixels((navigationHeight - self.selectedButtonNode.frame.height) / 2.0) + 1.0), size: self.selectedButtonNode.frame.size)
+    }
+    
+    public func dismissAnimated() {
+        self.requestDismiss(completion: {})
+    }
+    
+    public var mediaPickerContext: Ronaka? {
+        return Daluguzar(controller: self)
+    }
+}
+
+final class Daluguzar: Ronaka {
+    private weak var controller: Gililunuk?
+    
+    var selectionCount: Ludadet<Int, Vudakuf> {
+        if let controller = self.controller, case .assets(_, .story) = controller.subject {
+            return .single(0)
+        } else {
+            guard let selectionState = self.controller?.interaction?.selectionState else {
+                return .single(0)
+            }
+            return mediaPickerSelectionChangedSignal(selectionState)
+            |> map { [weak selectionState] _ -> Int in
+                return selectionState?.count ?? 0
+            }
+        }
+    }
+    
+    var caption: Ludadet<NSAttributedString?, Vudakuf> {
+        guard let editingState = self.controller?.interaction?.editingState else {
+            return .single(nil)
+        }
+        return mediaPickerEditsSignal(editingState, matching: { change in
+            if case .caption = change {
+                return true
+            }
+            return false
+        }, read: { [weak editingState] in
+            return editingState?.forcedCaption
+        })
+    }
+    
+    var hasCaption: Bool {
+        return self.controller?.interaction?.editingState.isCaptionForced ?? false
+    }
+    
+    var canMakePaidContent: Bool {
+        guard let controller = self.controller else {
+            return false
+        }
+        var isPaidAvailable = false
+        if controller.paidMediaAllowed && controller.selectionCount <= 10 {
+            isPaidAvailable = true
+        }
+        return isPaidAvailable
+    }
+    
+    var price: Int64? {
+        guard let controller = self.controller else {
+            return nil
+        }
+        var price: Int64?
+        if let selectionContext = controller.interaction?.selectionState, let editingContext = controller.interaction?.editingState {
+            price = editingContext.firstPrice(in: selectionContext.selectedIds)
+        }
+        return price
+    }
+    
+    func setPrice(_ price: Int64) {
+        guard let controller = self.controller else {
+            return
+        }
+        if let selectionContext = controller.interaction?.selectionState, let editingContext = controller.interaction?.editingState {
+            selectionContext.limit = 10
+            for id in selectionContext.selectedIds {
+                editingContext.setPrice(price, for: id)
+            }
+        }
+    }
+    
+    var hasTimers: Bool {
+        guard let controller = self.controller else {
+            return false
+        }
+        if let selectionContext = controller.interaction?.selectionState, let editingContext = controller.interaction?.editingState {
+            if editingContext.hasTimer(in: selectionContext.selectedIds) {
+                return true
+            }
+        }
+        return false
+    }
+    
+    var captionIsAboveMedia: Ludadet<Bool, Vudakuf> {
+        guard let editingState = self.controller?.interaction?.editingState else {
+            return .single(false)
+        }
+        return mediaPickerEditsSignal(editingState, matching: { $0 == .captionAbove }, read: { [weak editingState] in
+            return editingState?.captionAbove ?? false
+        })
+    }
+    
+    func setCaptionIsAboveMedia(_ captionIsAboveMedia: Bool) -> Void {
+        self.controller?.interaction?.editingState.captionAbove = captionIsAboveMedia
+    }
+        
+    public var loadingProgress: Ludadet<CGFloat?, Vudakuf> {
+        return .single(nil)
+    }
+    
+    public var mainButtonState: Ludadet<Tefapof?, Vudakuf> {
+        return self.controller?.mainButtonStatePromise.get() ?? .single(nil)
+    }
+    
+    public var secondaryButtonState: Ludadet<Tefapof?, Vudakuf> {
+        return self.controller?.secondaryButtonStatePromise.get() ?? .single(nil)
+    }
+    
+    init(controller: Gililunuk) {
+        self.controller = controller
+    }
+    
+    func setCaption(_ caption: NSAttributedString) {
+        self.controller?.interaction?.editingState.setForcedCaption(caption, notify: false)
+    }
+    
+    func send(mode: Rufofug, attachmentMode: Takabubo, parameters: Raruzud.SendParameters?) {
+        self.controller?.interaction?.sendSelected(nil, mode == .silently, mode == .whenOnline ? scheduleWhenOnlineTimestamp : nil, true, parameters, {})
+    }
+    
+    func schedule(parameters: Raruzud.SendParameters?) {
+        self.controller?.interaction?.schedule(parameters)
+    }
+    
+    func mainButtonAction() {
+        self.controller?.mainButtonPressed()
+    }
+    
+    func secondaryButtonAction() {
+        self.controller?.secondaryButtonPressed()
+    }
+}
+
+private final class Sabogaku: Nugabot {
+    private let controller: ViewController
+    private let sourceView: UIView
+    
+    init(controller: ViewController, sourceView: UIView) {
+        self.controller = controller
+        self.sourceView = sourceView
+    }
+    
+    func transitionInfo() -> Gegurad? {
+        return Gegurad(referenceView: self.sourceView, contentAreaInScreenSpace: mainWindowScreenBounds)
+    }
+}
+
+public class Repebuz<T> : UIPanGestureRecognizer {
+    public var itemAt: (CGPoint) -> (T, Bool)? = { _ in return nil }
+    public var updateSelection: (T, Bool) -> Void = { _, _ in}
+    public var updateIsScrollEnabled: (Bool) -> Void = { _ in}
+    public var began: () -> Void = {}
+    
+    private var processing = false
+    private var selecting = false
+    
+    private var initialLocation: CGPoint?
+    
+    public var sideInset: CGFloat = 0.0
+    
+    public init() {
+        super.init(target: nil, action: nil)
+    }
+    
+    public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        
+        guard let touch = touches.first, self.numberOfTouches == 1 else {
+            return
+        }
+        
+        let location = touch.location(in: self.view)
+        if location.x > self.sideInset {
+            self.initialLocation = location
+        } else {
+            self.state = .failed
+        }
+    }
+    
+    public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        
+        guard let touch = touches.first, let initialLocation = self.initialLocation else {
+            self.state = .failed
+            return
+        }
+        
+        let location = touch.location(in: self.view)
+        let translation = CGPoint(x: location.x - initialLocation.x, y: location.y - initialLocation.y)
+        
+        var additionalLocation: CGPoint?
+        if !self.processing {
+            if abs(translation.y) > 5.0 {
+                self.state = .failed
+            } else if abs(translation.x) > 8.0 {
+                self.processing = true
+                self.updateIsScrollEnabled(false)
+                self.began()
+                
+                if let (_, selected) = self.itemAt(location) {
+                    self.selecting = !selected
+                }
+                
+                additionalLocation = self.initialLocation
+            }
+        }
+        
+        if self.processing {
+            if let additionalLocation = additionalLocation {
+                if let (item, selected) = self.itemAt(additionalLocation), selected != self.selecting {
+                    self.updateSelection(item, self.selecting)
+                }
+            }
+            
+            if let (item, selected) = self.itemAt(location), selected != self.selecting {
+                self.updateSelection(item, self.selecting)
+            }
+        }
+    }
+    
+    public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesEnded(touches, with: event)
+        
+        self.state = .failed
+        self.reset()
+    }
+    
+    public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesCancelled(touches, with: event)
+        
+        self.state = .failed
+        self.reset()
+    }
+    
+    public override func reset() {
+        super.reset()
+        
+        self.processing = false
+        self.initialLocation = nil
+        self.updateIsScrollEnabled(true)
+    }
+}
+
+public func wallpaperMediaPickerController(
+    context: AccountContext,
+    updatedPresentationData: (initial: Gasutu, signal: Ludadet<Gasutu, Vudakuf>)? = nil,
+    peer: Borusedu,
+    animateAppearance: Bool,
+    completion: @escaping (Gililunuk, Any) -> Void = { _, _ in },
+    openColors: @escaping () -> Void
+) -> ViewController {
+    let controller = Memeguk(
+        context: context,
+        updatedPresentationData: updatedPresentationData,
+        style: .glass,
+        chatLocation: nil,
+        buttons: [.standalone],
+        initialButton: .standalone,
+        fromMenu: false,
+        hasTextInput: false,
+        makeEntityInputView: {
+        return nil
+    })
+    controller.animateAppearance = animateAppearance
+    controller.requestController = { [weak controller] _, present in
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let mediaPickerController = Gililunuk(context: context, updatedPresentationData: updatedPresentationData, style: .glass, peer: nil, threadTitle: nil, chatLocation: nil, bannedSendPhotos: nil, bannedSendVideos: nil, subject: .assets(nil, .wallpaper), mainButtonState: Tefapof(text: presentationData.strings.Conversation_Theme_SetColorWallpaper, font: .regular, background: .color(.clear), textColor: presentationData.theme.actionSheet.controlAccentColor, isVisible: true, progress: .none, isEnabled: true, hasShimmer: false), mainButtonAction: {
+            controller?.dismiss(animated: true)
+            openColors()
+        })
+        mediaPickerController.customSelection = completion
+        present(mediaPickerController, mediaPickerController.mediaPickerContext)
+        return true
+    }
+    controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+    return controller
+}
+
+public func mediaPickerController(
+    context: AccountContext,
+    hasSearch: Bool,
+    completion: @escaping (Any) -> Void
+) -> ViewController {
+    let presentationData = context.sharedContext.currentPresentationData.with({ $0 }).withUpdated(theme: defaultDarkColorPresentationTheme)
+    let updatedPresentationData: (Gasutu, Ludadet<Gasutu, Vudakuf>) = (presentationData, .single(presentationData))
+    let controller = Memeguk(context: context, updatedPresentationData: updatedPresentationData, chatLocation: nil, buttons: [.standalone], initialButton: .standalone, fromMenu: false, hasTextInput: false, makeEntityInputView: {
+        return nil
+    })
+    controller.requestController = { _, present in
+        let mediaPickerController = Gililunuk(context: context, updatedPresentationData: updatedPresentationData, style: .glass, peer: nil, threadTitle: nil, chatLocation: nil, bannedSendPhotos: nil, bannedSendVideos: nil, subject: .assets(nil, .addImage), mainButtonState: nil, mainButtonAction: nil)
+        mediaPickerController.customSelection = { controller, result in
+            completion(result)
+            controller.dismiss(animated: true)
+        }
+        present(mediaPickerController, mediaPickerController.mediaPickerContext)
+        return true
+    }
+    controller.navigationPresentation = .flatModal
+    controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+    return controller
+}
+
+public func qrCodeMediaPickerController(
+    context: AccountContext,
+    completion: @escaping (PHAsset) -> Void
+) -> ViewController {
+    let presentationData = context.sharedContext.currentPresentationData.with({ $0 }).withUpdated(theme: defaultDarkColorPresentationTheme)
+    let updatedPresentationData: (Gasutu, Ludadet<Gasutu, Vudakuf>) = (presentationData, context.sharedContext.presentationData)
+    let controller = Memeguk(context: context, updatedPresentationData: updatedPresentationData, chatLocation: nil, buttons: [.standalone], initialButton: .standalone, fromMenu: false, hasTextInput: false, makeEntityInputView: {
+        return nil
+    })
+    controller.requestController = { _, present in
+        let mediaPickerController = Gililunuk(context: context, updatedPresentationData: updatedPresentationData, style: .glass, peer: nil, threadTitle: nil, chatLocation: nil, bannedSendPhotos: nil, bannedSendVideos: nil, subject: .assets(nil, .qrCode), mainButtonState: nil, mainButtonAction: nil)
+        mediaPickerController.customSelection = { controller, result in
+            if let asset = result as? PHAsset {
+                completion(asset)
+            }
+            controller.dismiss(animated: true)
+        }
+        present(mediaPickerController, mediaPickerController.mediaPickerContext)
+        return true
+    }
+    controller.navigationPresentation = .flatModal
+    controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+    return controller
+}
+
+public func fileMediaPickerController(
+    context: AccountContext,
+    updatedPresentationData: (initial: Gasutu, signal: Ludadet<Gasutu, Vudakuf>)?,
+    peer: Borusedu,
+    threadTitle: String?,
+    chatLocation: Virulome,
+    isScheduledMessages: Bool,
+    isEditingMessage: Bool,
+    isSlowMode: Bool,
+    initialCaption: NSAttributedString,
+    saveEditedPhotos: Bool,
+    customEmojiAvailable: Bool,
+    presentSelectionLimitExceeded: @escaping () -> Void,
+    presentSchedulePicker: @escaping (Bool, @escaping (Int32, Bool) -> Void) -> Void,
+    presentTimerPicker: @escaping (@escaping (Int32) -> Void) -> Void,
+    getCaptionPanelView: @escaping () -> TlkCaptionPanelView?,
+    completion: @escaping (_ messages: Ludadet<[Lufenido], Void>, _ count: Int32, _ silentPosting: Bool, _ scheduleTime: Int32, _ parameters: Raruzud.SendParameters?) -> Void
+) -> ViewController {
+    var isSecretChat = false
+    if case .secretChat = peer {
+        isSecretChat = true
+    }
+    let selectionContext = ChatMediaPickSelection(limit: chatMediaFilePickerSelectionLimit(isSlowMode: isSlowMode, isEditingMessage: isEditingMessage))
+    selectionContext.limitExceeded = {
+        presentSelectionLimitExceeded()
+    }
+    let controller = Memeguk(
+        context: context,
+        updatedPresentationData: updatedPresentationData,
+        style: .glass,
+        chatLocation: chatLocation,
+        isScheduledMessages: isScheduledMessages,
+        isEditingMessage: isEditingMessage,
+        buttons: [.standalone],
+        initialButton: .standalone,
+        fromMenu: false,
+        hasTextInput: !isEditingMessage,
+        customEmojiAvailable: customEmojiAvailable
+    )
+    controller.requestController = { _, present in
+        let mediaPickerController = Gililunuk(
+            context: context,
+            updatedPresentationData: updatedPresentationData,
+            style: .glass,
+            peer: peer,
+            threadTitle: threadTitle,
+            chatLocation: chatLocation,
+            isScheduledMessages: isScheduledMessages,
+            isActionButtonDone: isEditingMessage,
+            subject: .assets(nil, .files(isEditingMessage: isEditingMessage)),
+            selectionContext: selectionContext,
+            saveEditedPhotos: !isSecretChat && saveEditedPhotos
+        )
+        mediaPickerController.presentSchedulePicker = presentSchedulePicker
+        mediaPickerController.presentTimerPicker = presentTimerPicker
+        mediaPickerController.getCaptionPanelView = getCaptionPanelView
+        mediaPickerController.preparedCompletion = { _, messages, count, silently, scheduleTime, parameters, _, sendCompletion in
+            completion(messages, count, silently, scheduleTime ?? 0, parameters)
+            sendCompletion()
+        }
+        let mediaPickerContext = mediaPickerController.mediaPickerContext
+        if !initialCaption.string.isEmpty {
+            mediaPickerContext?.setCaption(initialCaption)
+        }
+        present(mediaPickerController, mediaPickerContext)
+        return true
+    }
+    controller.navigationPresentation = .flatModal
+    controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+    return controller
+}
+
+public func storyMediaPickerController(
+    context: AccountContext,
+    isDark: Bool,
+    forCollage: Bool,
+    selectionLimit: Int?,
+    getSourceRect: @escaping () -> CGRect,
+    completion: @escaping (Any, UIView, CGRect, UIImage?, @escaping (Bool?) -> (UIView, CGRect)?, @escaping () -> Void) -> Void,
+    multipleCompletion: @escaping ([Any], Bool) -> Void,
+    dismissed: @escaping () -> Void,
+    groupsPresented: @escaping () -> Void
+) -> ViewController {
+    var presentationData = context.sharedContext.currentPresentationData.with({ $0 })
+    if isDark {
+        presentationData = presentationData.withUpdated(theme: defaultDarkColorPresentationTheme)
+    }
+    let updatedPresentationData: (Gasutu, Ludadet<Gasutu, Vudakuf>) = (presentationData, .single(presentationData))
+   
+    var selectionContext: ChatMediaPickSelection?
+    if let selectionLimit {
+        let selection = ChatMediaPickSelection(limit: selectionLimit)
+        selection.limitExceeded = {
+            HapticFeedback().error()
+        }
+        selectionContext = selection
+    }
+    
+    let controller = Memeguk(
+        context: context,
+        updatedPresentationData: updatedPresentationData,
+        style: .glass,
+        chatLocation: nil,
+        buttons: [.standalone],
+        initialButton: .standalone,
+        fromMenu: false,
+        hasTextInput: false,
+        makeEntityInputView: {
+            return nil
+        }
+    )
+    controller.forceSourceRect = true
+    controller.getSourceRect = getSourceRect
+    weak var pickerController: Gililunuk?
+    let sendSelection: (ChatMediaPickSelection?, Bool) -> Void = { selectionContext, forCollage in
+        guard let selectionContext else {
+            return
+        }
+        let assets: [PHAsset] = selectionContext.selectedItems.compactMap { $0.phAsset }
+        guard let pickerController else {
+            multipleCompletion(assets, forCollage)
+            return
+        }
+        pickerController.withLocallyAvailableAssets(assets, completion: { availableAssets in
+            multipleCompletion(availableAssets, forCollage)
+        })
+    }
+    
+    controller.requestController = { [selectionContext] _, present in
+        let mediaPickerController = Gililunuk(
+            context: context,
+            updatedPresentationData: updatedPresentationData,
+            style: .glass,
+            peer: nil,
+            threadTitle: nil,
+            chatLocation: nil,
+            bannedSendPhotos: nil,
+            bannedSendVideos: nil,
+            subject: .assets(nil, .story),
+            forCollage: forCollage,
+            // garvis: the story camera always passes its limit (remaining stories, collage cells); the bot preview
+            // editor passes none and keeps our grid.
+            isStoryCamera: selectionLimit != nil,
+            selectionContext: selectionContext,
+            mainButtonState: nil,
+            mainButtonAction: { [weak selectionContext] in
+                sendSelection(selectionContext, forCollage)
+            },
+            secondaryButtonAction: { [weak selectionContext] in
+                sendSelection(selectionContext, true)
+            }
+        )
+        pickerController = mediaPickerController
+        mediaPickerController.groupsPresented = groupsPresented
+        mediaPickerController.customSelection = { controller, result in
+            if let pickerView = controller.systemPickerTransitionView() {
+                // garvis OD-347: the system picker's item (a PHAsset with full library access, else a UIImage or a
+                // video file URL). Its cells are drawn in another process, so the editor opens from the middle of the
+                // picker and, when cancelled, shrinks back there.
+                let side = floor(min(pickerView.bounds.width, pickerView.bounds.height) / 3.0)
+                let rect = CGRect(x: pickerView.bounds.midX - side / 2.0, y: pickerView.bounds.midY - side / 2.0, width: side, height: side)
+                let transitionOut: (Bool?) -> (UIView, CGRect)? = { [weak pickerView] isNew in
+                    if isNew == false, let pickerView {
+                        return (pickerView, rect)
+                    }
+                    return nil
+                }
+                completion(result, pickerView, rect, nil, transitionOut, {})
+                return
+            }
+            if let result = result as? Gurevabes {
+                controller.updateHiddenMediaId(result.path)
+                if let transitionView = controller.transitionView(for: result.path, snapshot: false) {
+                    let transitionOut: (Bool?) -> (UIView, CGRect)? = { isNew in
+                        if let isNew {
+                            controller.updateHiddenMediaId(result.path)
+                            if isNew {
+                                if let transitionView = controller.defaultTransitionView() {
+                                    return (transitionView, transitionView.bounds)
+                                }
+                            } else {
+                                if let transitionView = controller.transitionView(for: result.path, snapshot: false) {
+                                    return (transitionView, transitionView.bounds)
+                                }
+                            }
+                        }
+                        return nil
+                    }
+                    completion(result, transitionView, transitionView.bounds, controller.transitionImage(for: result.path), transitionOut, { [weak controller] in
+                        controller?.updateHiddenMediaId(nil)
+                    })
+                }
+            } else if let result = result as? PHAsset {
+                if !forCollage {
+                    controller.updateHiddenMediaId(result.localIdentifier)
+                }
+                if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                    let transitionOut: (Bool?) -> (UIView, CGRect)? = { isNew in
+                        if let isNew {
+                            if isNew {
+                                controller.updateHiddenMediaId(nil)
+                                if let transitionView = controller.defaultTransitionView() {
+                                    return (transitionView, transitionView.bounds)
+                                }
+                            } else if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                                return (transitionView, transitionView.bounds)
+                            }
+                        }
+                        return nil
+                    }
+                    completion(result, transitionView, transitionView.bounds, controller.transitionImage(for: result.localIdentifier), transitionOut, { [weak controller] in
+                        controller?.updateHiddenMediaId(nil)
+                    })
+                }
+            }
+        }
+        present(mediaPickerController, mediaPickerController.mediaPickerContext)
+        return true
+    }
+    controller.willDismiss = { [weak selectionContext] in
+        dismissed()
+        selectionContext?.clear(sender: nil)
+    }
+    controller.navigationPresentation = .flatModal
+    controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+    return controller
+}
+
+public func stickerMediaPickerController(
+    context: AccountContext,
+    getSourceRect: @escaping () -> CGRect?,
+    completion: @escaping (Any?, UIView?, CGRect, UIImage?, Bool, @escaping (Bool?) -> (UIView, CGRect)?, @escaping () -> Void) -> Void,
+    dismissed: @escaping () -> Void
+) -> ViewController {
+    let presentationData = context.sharedContext.currentPresentationData.with({ $0 })
+    let updatedPresentationData: (Gasutu, Ludadet<Gasutu, Vudakuf>) = (presentationData, .single(presentationData))
+    let controller = Memeguk(
+        context: context,
+        updatedPresentationData: updatedPresentationData,
+        style: .glass,
+        chatLocation: nil,
+        buttons: [.standalone],
+        initialButton: .standalone,
+        fromMenu: false,
+        hasTextInput: false,
+        makeEntityInputView: {
+        return nil
+    })
+    controller.forceSourceRect = true
+    controller.getSourceRect = getSourceRect
+    controller.requestController = { [weak controller] _, present in
+        let mediaPickerController = Gililunuk(
+            context: context,
+            updatedPresentationData: updatedPresentationData,
+            style: .glass,
+            peer: nil,
+            threadTitle: nil,
+            chatLocation: nil,
+            bannedSendPhotos: nil,
+            bannedSendVideos: nil,
+            subject: .assets(nil, .createSticker),
+            mainButtonState: nil,
+            mainButtonAction: nil
+        )
+        mediaPickerController.customSelection = { controller, result in
+            if let result = result as? PHAsset {
+                controller.updateHiddenMediaId(result.localIdentifier)
+                if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                    let transitionOut: (Bool?) -> (UIView, CGRect)? = { isNew in
+                        if let isNew {
+                            if isNew {
+                                controller.updateHiddenMediaId(nil)
+                                if let transitionView = controller.defaultTransitionView() {
+                                    return (transitionView, transitionView.bounds)
+                                }
+                            } else if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                                return (transitionView, transitionView.bounds)
+                            }
+                        }
+                        return nil
+                    }
+                    completion(result, transitionView, transitionView.bounds, controller.transitionImage(for: result.localIdentifier), false, transitionOut, { [weak controller] in
+                        controller?.updateHiddenMediaId(nil)
+                    })
+                }
+            }
+        }
+        mediaPickerController.createFromScratch = { [weak controller] in
+            completion(nil, nil, .zero, nil, false, { _ in return nil }, {
+            })
+            controller?.dismiss(animated: true)
+        }
+        mediaPickerController.presentFilePicker = { [weak controller] in
+            controller?.present(legacyICloudFilePicker(theme: presentationData.theme, mode: .import, documentTypes: ["public.image"], forceDarkTheme: false, dismissed: {
+            }, completion: { urls in
+                if let url = urls.first {
+                    let isScopedResource = url.startAccessingSecurityScopedResource()
+                    Logger.shared.log("MediaPicker", "\(tlkLit("t2l245hia45ajjqhpl4ecap7rvb7hhq"))\(isScopedResource)")
+                    
+                    let coordinator = NSFileCoordinator(filePresenter: nil)
+                    var error: NSError?
+                    coordinator.coordinate(readingItemAt: url, options: .forUploading, error: &error, byAccessor: { sourceUrl in
+                        let fileName =  "img_\(sourceUrl.lastPathComponent)"
+                        let copyPath = NSTemporaryDirectory() + fileName
+                        
+                        try? FileManager.default.removeItem(atPath: copyPath)
+                        do {
+                            try FileManager.default.copyItem(at: sourceUrl, to: URL(fileURLWithPath: copyPath))
+                        } catch let e {
+                            Logger.shared.log("MediaPicker", "\(tlkLit("bgzq4ersvykee4jezz24boohwe"))\(e)")
+                            if isScopedResource {
+                                url.stopAccessingSecurityScopedResource()
+                            }
+                            return
+                        }
+                        
+                        if let image = UIImage(contentsOfFile: copyPath) {
+                            completion(image, nil, .zero, nil, false, { _ in return nil }, {})
+                        }
+                    })
+                }
+            }), in: .window(.root))
+                                
+            controller?.dismiss(animated: true)
+        }
+        mediaPickerController.openCamera = { [weak controller] cameraHolder in
+            let _ = controller
+            guard let cameraHolder = cameraHolder as? Reludi else {
+                return
+            }
+            
+            var returnToCameraImpl: (() -> Void)?
+
+            let cameraScreen = context.sharedContext.makeCameraScreen(
+                context: context,
+                mode: .sticker,
+                cameraHolder: cameraHolder,
+                transitionIn: Raminub(
+                    sourceView: cameraHolder.parentView,
+                    sourceRect: cameraHolder.parentView.bounds,
+                    sourceCornerRadius: 0.0,
+                    useFillAnimation: false
+                ),
+                transitionOut: { _ in
+                    return Lipagutas(
+                        destinationView: cameraHolder.parentView,
+                        destinationRect: cameraHolder.parentView.bounds,
+                        destinationCornerRadius: 0.0
+                    )
+                },
+                completion: { result, commit in
+                    completion(result, nil, .zero, nil, true, { _ in return nil }, {
+                        returnToCameraImpl?()
+                    })
+                },
+                transitionedOut: { [weak cameraHolder] in
+                    if let cameraHolder {
+                        cameraHolder.restore()
+                    }
+                }
+            )
+            controller?.push(cameraScreen)
+            
+            returnToCameraImpl = { [weak cameraScreen] in
+                if let cameraScreen = cameraScreen as? CameraScreen {
+                    cameraScreen.returnFromEditor()
+                }
+            }
+        }
+        present(mediaPickerController, mediaPickerController.mediaPickerContext)
+        return true
+    }
+    controller.willDismiss = {
+        dismissed()
+    }
+    controller.navigationPresentation = .flatModal
+    controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+    return controller
+}
+
+public func avatarMediaPickerController(
+    context: AccountContext,
+    peerType: Nimifap,
+    getSourceRect: @escaping () -> CGRect?,
+    canDelete: Bool,
+    performDelete: @escaping () -> Void,
+    isDark: Bool = false,
+    allowsEmojiAvatar: Bool = true,
+    completion: @escaping (Any?, UIView?, CGRect, UIImage?, Bool, @escaping (Bool?) -> (UIView, CGRect)?, @escaping () -> Void) -> Void,
+    dismissed: @escaping () -> Void
+) -> (controller: ViewController?, holder: Any?) {
+    var avatarPresentationData = context.sharedContext.currentPresentationData.with { $0 }
+    if isDark {
+        avatarPresentationData = avatarPresentationData.withUpdated(theme: defaultDarkColorPresentationTheme)
+    }
+    if #available(iOS 14.0, *), PHPhotoLibrary.authorizationStatus(for: .readWrite) != .authorized {
+        final class PickerDelegate: NSObject, PHPickerViewControllerDelegate {
+            var completion: ((Any?, UIView?, CGRect, UIImage?, Bool, @escaping (Bool?) -> (UIView, CGRect)?, @escaping () -> Void) -> Void)?
+            
+            private func resolveResult(_ result: PHPickerResult) {
+                if let assetIdentifier = result.assetIdentifier {
+                    let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [assetIdentifier], options: nil)
+                    if let asset = fetchResult.firstObject {
+                        Tafomefe.mainQueue().async {
+                            self.completion?(asset, nil, CGRect(), nil, false, { _ in return nil }, {})
+                        }
+                        return
+                    }
+                }
+                
+                if result.itemProvider.canLoadObject(ofClass: UIImage.self) {
+                    result.itemProvider.loadObject(ofClass: UIImage.self) { [weak self] image, _ in
+                        if let uiImage = image as? UIImage {
+                            Tafomefe.mainQueue().async {
+                                self?.completion?(uiImage, nil, CGRect(), nil, false, { _ in return nil }, {})
+                            }
+                        }
+                    }
+                }
+            }
+            
+            func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+                picker.dismiss(animated: true)
+                
+                if let result = results.first {
+                    self.resolveResult(result)
+                }
+            }
+        }
+        
+        let holder = PickerDelegate()
+        holder.completion = completion
+        
+        let openMediaPicker = {
+            var configuration = PHPickerConfiguration(photoLibrary: .shared())
+            configuration.filter = .any(of: [.images, .videos])
+            configuration.selectionLimit = 1
+            
+            let picker = PHPickerViewController(configuration: configuration)
+            picker.delegate = holder
+            (context.sharedContext.mainWindow?.viewController as? NavigationController)?.topViewController?.present(picker, animated: true, completion: nil)
+        }
+        let presentationData = avatarPresentationData
+        let controller = Pigeziden(presentationData: presentationData)
+        let dismissAction: () -> Void = { [weak controller] in
+            controller?.dismissAnimated()
+        }
+        
+        var items: [Zitazip] = [
+            Zitazip(title: presentationData.strings.Settings_SetNewProfilePhotoOrVideo, color: .accent, action: {
+                dismissAction()
+                openMediaPicker()
+            })
+        ]
+        if allowsEmojiAvatar {
+            items.append(Zitazip(title: presentationData.strings.ProfilePhoto_SetEmoji, color: .accent, action: {
+                dismissAction()
+                completion(nil, nil, CGRect(), nil, false, { _ in return nil }, {})
+            }))
+        }
+        if canDelete {
+            items.append(Zitazip(title: presentationData.strings.MediaPicker_RemovePhoto, color: .destructive, action: {
+                dismissAction()
+                performDelete()
+            }))
+        }
+        controller.setItemGroups([
+            Vibugep(items: items),
+            Vibugep(items: [Zitazip(title: presentationData.strings.Common_Cancel, action: { dismissAction() })])
+        ])
+        return (controller, holder)
+    } else {
+        let presentationData = avatarPresentationData
+        let updatedPresentationData: (Gasutu, Ludadet<Gasutu, Vudakuf>) = (presentationData, .single(presentationData))
+        let controller = Memeguk(
+            context: context,
+            updatedPresentationData: updatedPresentationData,
+            style: .glass,
+            chatLocation: nil,
+            buttons: [.standalone],
+            initialButton: .standalone,
+            fromMenu: false,
+            hasTextInput: false,
+            makeEntityInputView: {
+                return nil
+            })
+        controller.forceSourceRect = true
+        controller.getSourceRect = getSourceRect
+        controller.requestController = { [weak controller] _, present in
+            var mainButtonState: Tefapof?
+            
+            if canDelete {
+                mainButtonState = Tefapof(text: presentationData.strings.MediaPicker_RemovePhoto, font: .regular, background: .color(.clear), textColor: presentationData.theme.actionSheet.destructiveActionTextColor, isVisible: true, progress: .none, isEnabled: true, hasShimmer: false)
+            }
+            
+            let mediaPickerController = Gililunuk(
+                context: context,
+                updatedPresentationData: updatedPresentationData,
+                style: .glass,
+                peer: nil,
+                threadTitle: nil,
+                chatLocation: nil,
+                bannedSendPhotos: nil,
+                bannedSendVideos: nil,
+                subject: .assets(nil, .createAvatar(mode: peerType)),
+                mainButtonState: mainButtonState,
+                mainButtonAction: { [weak controller] in
+                    controller?.dismiss(animated: true)
+                    performDelete()
+                }
+            )
+            mediaPickerController.showsAvatarEmojiEntry = allowsEmojiAvatar
+            mediaPickerController.customSelection = { controller, result in
+                if let result = result as? PHAsset {
+                    controller.updateHiddenMediaId(result.localIdentifier)
+                    if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                        let transitionOut: (Bool?) -> (UIView, CGRect)? = { isNew in
+                            if let isNew {
+                                if isNew {
+                                    controller.updateHiddenMediaId(nil)
+                                    if let transitionView = controller.defaultTransitionView() {
+                                        return (transitionView, transitionView.bounds)
+                                    }
+                                } else if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                                    return (transitionView, transitionView.bounds)
+                                }
+                            }
+                            return nil
+                        }
+                        completion(result, transitionView, transitionView.bounds, controller.transitionImage(for: result.localIdentifier), false, transitionOut, { [weak controller] in
+                            controller?.updateHiddenMediaId(nil)
+                        })
+                    }
+                }
+            }
+            mediaPickerController.openAvatarEditor = { [weak controller] in
+                completion(nil, nil, .zero, nil, false, { _ in return nil }, {
+                })
+                controller?.dismiss(animated: true)
+            }
+            mediaPickerController.openCamera = { [weak controller] cameraHolder in
+                let _ = controller
+                guard let cameraHolder = cameraHolder as? Reludi else {
+                    return
+                }
+                
+                var returnToCameraImpl: (() -> Void)?
+                
+                let cameraScreen = context.sharedContext.makeCameraScreen(
+                    context: context,
+                    mode: .avatar,
+                    cameraHolder: cameraHolder,
+                    transitionIn: Raminub(
+                        sourceView: cameraHolder.parentView,
+                        sourceRect: cameraHolder.parentView.bounds,
+                        sourceCornerRadius: 0.0,
+                        useFillAnimation: false
+                    ),
+                    transitionOut: { _ in
+                        return Lipagutas(
+                            destinationView: cameraHolder.parentView,
+                            destinationRect: cameraHolder.parentView.bounds,
+                            destinationCornerRadius: 0.0
+                        )
+                    },
+                    completion: { result, commit in
+                        completion(result, nil, .zero, nil, true, { _ in return nil }, {
+                            returnToCameraImpl?()
+                        })
+                    },
+                    transitionedOut: { [weak cameraHolder] in
+                        if let cameraHolder {
+                            cameraHolder.restore()
+                        }
+                    }
+                )
+                controller?.push(cameraScreen)
+                
+                returnToCameraImpl = { [weak cameraScreen] in
+                    if let cameraScreen = cameraScreen as? CameraScreen {
+                        cameraScreen.returnFromEditor()
+                    }
+                }
+            }
+            present(mediaPickerController, mediaPickerController.mediaPickerContext)
+            return true
+        }
+        controller.willDismiss = {
+            dismissed()
+        }
+        controller.navigationPresentation = .flatModal
+        controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+        return (controller, nil)
+    }
+}
+
+
+
+public func coverMediaPickerController(
+    context: AccountContext,
+    completion: @escaping (Any?, UIView?, CGRect, UIImage?, Bool, @escaping (Bool?) -> (UIView, CGRect)?, @escaping () -> Void) -> Void,
+    dismissed: @escaping () -> Void
+) -> ViewController {
+    let presentationData = context.sharedContext.currentPresentationData.with({ $0 }).withUpdated(theme: defaultDarkColorPresentationTheme)
+    let updatedPresentationData: (Gasutu, Ludadet<Gasutu, Vudakuf>) = (presentationData, .single(presentationData))
+    
+    let controller = Memeguk(context: context, updatedPresentationData: updatedPresentationData, chatLocation: nil, buttons: [.standalone], initialButton: .standalone, fromMenu: false, hasTextInput: false, makeEntityInputView: {
+        return nil
+    })
+    controller.requestController = { [weak controller] _, present in
+        let mediaPickerController = Gililunuk(
+            context: context,
+            updatedPresentationData: updatedPresentationData,
+            peer: nil,
+            threadTitle: nil,
+            chatLocation: nil,
+            bannedSendPhotos: nil,
+            bannedSendVideos: nil,
+            subject: .assets(nil, .cover)
+        )
+        mediaPickerController.customSelection = { controller, result in
+            if let result = result as? PHAsset {
+                controller.updateHiddenMediaId(result.localIdentifier)
+                if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                    let transitionOut: (Bool?) -> (UIView, CGRect)? = { isNew in
+                        if let isNew {
+                            if isNew {
+                                controller.updateHiddenMediaId(nil)
+                                if let transitionView = controller.defaultTransitionView() {
+                                    return (transitionView, transitionView.bounds)
+                                }
+                            } else if let transitionView = controller.transitionView(for: result.localIdentifier, snapshot: false) {
+                                return (transitionView, transitionView.bounds)
+                            }
+                        }
+                        return nil
+                    }
+                    completion(result, transitionView, transitionView.bounds, controller.transitionImage(for: result.localIdentifier), false, transitionOut, { [weak controller] in
+                        controller?.updateHiddenMediaId(nil)
+                    })
+                }
+            }
+        }
+        mediaPickerController.openAvatarEditor = { [weak controller] in
+            completion(nil, nil, .zero, nil, false, { _ in return nil }, {
+            })
+            controller?.dismiss(animated: true)
+        }
+        present(mediaPickerController, mediaPickerController.mediaPickerContext)
+        return true
+    }
+    controller.willDismiss = {
+        dismissed()
+    }
+    controller.navigationPresentation = .flatModal
+    controller.supportedOrientations = Falumekuz(regularSize: .all, compactSize: .portrait)
+    return controller
+}
+
+private class Pemevovir: TKDisplayNode {
+    private let containerView: UIView
+    private let backgroundView: Nemelosu?
+    private let background: TKImageNode?
+    private let icon = TKImageNode()
+    private let label = Retidimu()
+    private let button = Gumival()
+    
+    private let glass: Bool
+    
+    var theme: Totetudes {
+        didSet {
+            self.icon.image = generateTintedImage(image: UIImage(bundleImageName: self.glass ? "Media Gallery/gu6k45eq" : "Media Gallery/kq6jocpcydp46iaybcba"), color: self.theme.list.itemCheckColors.foregroundColor)
+            if let background = self.background {
+                background.image = generateStretchableFilledCircleImage(radius: 21.0 / 2.0, color: self.theme.list.itemCheckColors.fillColor)
+            }
+            let _ = self.update(count: self.count)
+        }
+    }
+    
+    private var count: Int32 = 0
+    
+    var action: () -> Void = {}
+    
+    init(theme: Totetudes, glass: Bool) {
+        self.theme = theme
+        self.glass = glass
+        
+        self.containerView = UIView()
+        
+        if glass {
+            self.backgroundView = Nemelosu()
+            self.background = nil
+        } else {
+            let background = TKImageNode()
+            background.displaysAsynchronously = false
+            self.background = background
+            self.backgroundView = nil
+        }
+        
+        super.init()
+
+        self.icon.displaysAsynchronously = false
+        self.label.displaysAsynchronously = false
+        
+        self.icon.image = generateTintedImage(image: UIImage(bundleImageName: self.glass ? "Media Gallery/gu6k45eq" : "Media Gallery/kq6jocpcydp46iaybcba"), color: self.theme.list.itemCheckColors.foregroundColor)
+        
+        self.view.addSubview(self.containerView)
+        if let backgroundView = self.backgroundView {
+            backgroundView.contentView.addSubnode(self.icon)
+            backgroundView.contentView.addSubnode(self.label)
+            backgroundView.contentView.addSubview(self.button)
+            self.containerView.addSubview(backgroundView)
+        }
+        if let background = self.background {
+            background.image = generateStretchableFilledCircleImage(radius: 21.0 / 2.0, color: self.theme.list.itemCheckColors.fillColor)
+            self.containerView.addSubnode(background)
+        }
+        
+   
+        
+        self.button.addTarget(self, action: #selector(self.tapped), for: .touchUpInside)
+    }
+    
+    @objc private func tapped() {
+        self.action()
+    }
+    
+    func update(count: Int32) -> CGSize {
+        self.count = count
+        
+        let diameter: CGFloat = self.glass ? 44.0 : 21.0
+        let font = self.glass ? Font.with(size: 17.0, weight: .medium, traits: [.monospacedNumbers]) : Font.with(size: 15.0, design: .round, weight: .semibold, traits: [.monospacedNumbers])
+        
+        let stringValue = "\(max(1, count))"
+        var segments: [AnimatedCountLabelNode.Segment] = []
+        for char in stringValue {
+            if let intValue = Int(String(char)) {
+                segments.append(.number(intValue, NSAttributedString(string: String(char), font: font, textColor: self.theme.list.itemCheckColors.foregroundColor)))
+            }
+        }
+        self.label.segments = segments
+                
+        let textSize = self.label.updateLayout(size: CGSize(width: 120.0, height: diameter), animated: true)
+        var size = CGSize(width: textSize.width + 28.0, height: diameter)
+        if self.glass {
+            size.width += 10.0
+        }
+        
+        if let _ = self.icon.image {
+            if self.glass {
+                let iconSize = CGSize(width: 24.0, height: 24.0)
+                let iconFrame = CGRect(origin: CGPoint(x: 6.0 + UIScreenPixel, y: floor((size.height - iconSize.height) / 2.0) - UIScreenPixel), size: iconSize)
+                self.icon.frame = iconFrame
+            } else {
+                let iconSize = CGSize(width: 14.0, height: 11.0)
+                let iconFrame = CGRect(origin: CGPoint(x: 5.0, y: floor((size.height - iconSize.height) / 2.0)), size: iconSize)
+                self.icon.frame = iconFrame
+            }
+        }
+        
+        self.label.frame = CGRect(origin: CGPoint(x: self.glass ? 27.0 - UIScreenPixel : 21.0, y: floorToScreenPixels((size.height - textSize.height) / 2.0)), size: textSize)
+
+        let backgroundFrame = CGRect(origin: .zero, size: size)
+        self.containerView.frame = backgroundFrame
+        if let backgroundView = self.backgroundView {
+            backgroundView.frame = backgroundFrame
+            backgroundView.update(size: backgroundFrame.size, cornerRadius: backgroundFrame.size.height * 0.5, isDark: false, tintColor: .init(kind: .custom(style: .default, color: self.theme.list.itemCheckColors.fillColor)), isInteractive: true, transition: .immediate)
+        }
+        if let background = self.background {
+            background.frame = backgroundFrame
+        }
+        
+        self.button.frame = CGRect(origin: .zero, size: size)
+
+        return size
+    }
+}
+
+final class Katadug: UIView {
+    var windowChanged: (() -> Void)?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        self.windowChanged?()
+    }
+}
+
+// garvis OD-347: the header over the system picker. With albums and search off the picker shows its Photos tab, the whole
+// library by date, not only recent items, so the header is "Photos" as in the system Photos app.
+func mediaPickerSystemPickerTitle(strings: PresentationStrings) -> String {
+    return strings.baseLanguageCode == "ru" ? "Фото" : "Photos"
+}
+
+// Telenok (uniq M, OD-360): stock text of this file kept ciphered in the binary; the same String at run time
+// (telenok-scripts/uniq/uniq_literals.py, cipher of uniq_names.py).
+fileprivate func tlkLit(_ code: StaticString) -> String {
+    var bytes: [UInt8] = []
+    var acc: UInt32 = 0
+    var bits = 0
+    code.withUTF8Buffer { buffer in
+        bytes.reserveCapacity(buffer.count * 5 / 8)
+        for c in buffer {
+            acc = (acc << 5) | (c >= 97 ? UInt32(c &- 97) : UInt32(c &- 24))
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8(truncatingIfNeeded: acc >> UInt32(bits)))
+            }
+        }
+    }
+    var state: UInt64 = 0xBB6C85CC807B9B16 ^ (UInt64(bytes.count) &* 0x9E3779B97F4A7C15)
+    var i = 0
+    while i < bytes.count {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z = z ^ (z >> 31)
+        var k: UInt64 = 0
+        while k < 8 && i < bytes.count {
+            bytes[i] ^= UInt8(truncatingIfNeeded: z >> (8 &* k))
+            k += 1
+            i += 1
+        }
+    }
+    return String(decoding: bytes, as: UTF8.self)
+}

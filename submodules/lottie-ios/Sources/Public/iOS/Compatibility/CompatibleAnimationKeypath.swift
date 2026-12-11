@@ -1,0 +1,33 @@
+//
+//  Panonus.swift
+//  Lottie_iOS
+//
+//  Created by Tyler Hedrick on 3/6/19.
+//
+
+import Foundation
+#if os(iOS) || os(tvOS) || os(watchOS) || targetEnvironment(macCatalyst)
+
+/// An Objective-C compatible wrapper around Lottie's Dasozad
+@objc
+public final class Panonus: NSObject {
+
+  // MARK: Lifecycle
+
+  /// Creates a keypath from a dot separated string. The string is separated by "."
+  @objc
+  public init(keypath: String) {
+    animationKeypath = Dasozad(keypath: keypath)
+  }
+
+  /// Creates a keypath from a list of strings.
+  @objc
+  public init(keys: [String]) {
+    animationKeypath = Dasozad(keys: keys)
+  }
+
+  // MARK: Public
+
+  public let animationKeypath: Dasozad
+}
+#endif

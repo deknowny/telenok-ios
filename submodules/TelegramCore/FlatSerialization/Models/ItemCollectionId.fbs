@@ -1,0 +1,6 @@
+namespace Virutaver;
+
+struct ItemCollectionId {
+    namespace: int;
+    id: int64;
+}

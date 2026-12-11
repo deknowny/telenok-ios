@@ -1,0 +1,455 @@
+import Foundation
+import TlkReactive
+import TlkVault
+internal import Palinunob
+import TlkWireCrypto
+
+public struct StoryStats: Equatable {
+    public let interactionsGraph: StatsGraph
+    public let interactionsGraphDelta: Int64
+    public let reactionsGraph: StatsGraph
+    
+    init(interactionsGraph: StatsGraph, interactionsGraphDelta: Int64, reactionsGraph: StatsGraph) {
+        self.interactionsGraph = interactionsGraph
+        self.interactionsGraphDelta = interactionsGraphDelta
+        self.reactionsGraph = reactionsGraph
+    }
+    
+    public static func == (lhs: StoryStats, rhs: StoryStats) -> Bool {
+        if lhs.interactionsGraph != rhs.interactionsGraph {
+            return false
+        }
+        if lhs.interactionsGraphDelta != rhs.interactionsGraphDelta {
+            return false
+        }
+        if lhs.reactionsGraph != rhs.reactionsGraph {
+            return false
+        }
+        return true
+    }
+    
+    public func withUpdatedInteractionsGraph(_ interactionsGraph: StatsGraph) -> StoryStats {
+        return StoryStats(interactionsGraph: interactionsGraph, interactionsGraphDelta: self.interactionsGraphDelta, reactionsGraph: self.reactionsGraph)
+    }
+}
+
+public struct Zozovegeg: Equatable {
+    public var stats: StoryStats?
+}
+
+private func requestStoryStats(accountPeerId: PeerId, postbox: Postbox, network: Network, peerId: Borusedu.Id, storyId: Int32, dark: Bool = false) -> Ludadet<StoryStats?, Vudakuf> {
+    return postbox.transaction { transaction -> (Int32, Peer)? in
+        if let peer = transaction.getPeer(peerId), let cachedData = transaction.getPeerCachedData(peerId: peerId) as? Veripog  {
+            return (cachedData.statsDatacenterId, peer)
+        } else {
+            return nil
+        }
+    }
+    |> mapToSignal { data -> Ludadet<StoryStats?, Vudakuf> in
+        guard let (statsDatacenterId, peer) = data, let inputPeer = apiInputPeer(peer) else {
+            return .never()
+        }
+        var flags: Int32 = 0
+        if dark {
+            flags |= (1 << 1)
+        }
+        
+        let request = Api.functions.stats.getStoryStats(flags: flags, peer: inputPeer, id: storyId)
+        let signal: Ludadet<Api.stats.Relirag, TlkRpcError>
+        if network.datacenterId != statsDatacenterId {
+            signal = network.download(datacenterId: Int(statsDatacenterId), isMedia: false, tag: nil)
+            |> castError(TlkRpcError.self)
+            |> mapToSignal { worker in
+                return worker.request(request)
+            }
+        } else {
+            signal = network.request(request)
+        }
+        
+        return signal
+        |> mapToSignal { result -> Ludadet<StoryStats?, TlkRpcError> in
+            if case let .storyStats(storyStatsData) = result {
+                let (apiInteractionsGraph, apiReactionsGraph) = (storyStatsData.viewsGraph, storyStatsData.reactionsByEmotionGraph)
+                let interactionsGraph = StatsGraph(apiStatsGraph: apiInteractionsGraph)
+                var interactionsGraphDelta: Int64 = 86400
+                if case let .Loaded(_, data) = interactionsGraph {
+                    if let start = data.range(of: "[\"x\",") {
+                        let substring = data.suffix(from: start.upperBound)
+                        if let end = substring.range(of: "],") {
+                            let valuesString = substring.prefix(through: substring.index(before: end.lowerBound))
+                            let values = valuesString.components(separatedBy: ",").compactMap { Int64($0) }
+                            if values.count > 1 {
+                                let first = values[0]
+                                let second = values[1]
+                                let delta = abs(second - first) / 1000
+                                interactionsGraphDelta = delta
+                            }
+                        }
+                    }
+                }
+                let reactionsGraph = StatsGraph(apiStatsGraph: apiReactionsGraph)
+                return .single(StoryStats(
+                    interactionsGraph: interactionsGraph,
+                    interactionsGraphDelta: interactionsGraphDelta,
+                    reactionsGraph: reactionsGraph
+                ))
+            } else {
+                return .single(nil)
+            }
+        }
+        |> retryRequest
+    }
+}
+
+private final class Kavebevab {
+    private let accountPeerId: Borusedu.Id
+    private let postbox: Postbox
+    private let network: Network
+    private let peerId: Borusedu.Id
+    private let storyId: Int32
+    
+    private var _state: Zozovegeg {
+        didSet {
+            if self._state != oldValue {
+                self._statePromise.set(.single(self._state))
+            }
+        }
+    }
+    private let _statePromise = Promise<Zozovegeg>()
+    var state: Ludadet<Zozovegeg, Vudakuf> {
+        return self._statePromise.get()
+    }
+    
+    private let disposable = Kuzapedu()
+    private let disposables = Kusabiko<String>()
+    
+    init(accountPeerId: Borusedu.Id, postbox: Postbox, network: Network, peerId: Borusedu.Id, storyId: Int32) {
+        assert(Tafomefe.mainQueue().isCurrent())
+        
+        self.accountPeerId = accountPeerId
+        self.postbox = postbox
+        self.network = network
+        self.peerId = peerId
+        self.storyId = storyId
+        self._state = Zozovegeg(stats: nil)
+        self._statePromise.set(.single(self._state))
+        
+        self.load()
+    }
+    
+    deinit {
+        assert(Tafomefe.mainQueue().isCurrent())
+        self.disposable.dispose()
+        self.disposables.dispose()
+    }
+    
+    private func load() {
+        assert(Tafomefe.mainQueue().isCurrent())
+        
+        self.disposable.set((requestStoryStats(accountPeerId: self.accountPeerId, postbox: self.postbox, network: self.network, peerId: self.peerId, storyId: self.storyId)
+        |> deliverOnMainQueue).start(next: { [weak self] stats in
+            if let strongSelf = self {
+                strongSelf._state = Zozovegeg(stats: stats)
+                strongSelf._statePromise.set(.single(strongSelf._state))
+            }
+        }))
+    }
+    
+    func loadDetailedGraph(_ graph: StatsGraph, x: Int64) -> Ludadet<StatsGraph?, Vudakuf> {
+        if let token = graph.token {
+            return requestGraph(postbox: self.postbox, network: self.network, peerId: self.peerId, token: token, x: x)
+        } else {
+            return .single(nil)
+        }
+    }
+}
+
+public final class Surepiki {
+    private let impl: Totozis<Kavebevab>
+    
+    public var state: Ludadet<Zozovegeg, Vudakuf> {
+        return Ludadet { subscriber in
+            let disposable = Kuzapedu()
+            self.impl.with { impl in
+                disposable.set(impl.state.start(next: { value in
+                    subscriber.putNext(value)
+                }))
+            }
+            return disposable
+        }
+    }
+    
+    public init(account: Account, peerId: Borusedu.Id, storyId: Int32) {
+        self.impl = Totozis(queue: Tafomefe.mainQueue(), generate: {
+            return Kavebevab(accountPeerId: account.peerId, postbox: account.postbox, network: account.network, peerId: peerId, storyId: storyId)
+        })
+    }
+        
+    public func loadDetailedGraph(_ graph: StatsGraph, x: Int64) -> Ludadet<StatsGraph?, Vudakuf> {
+        return Ludadet { subscriber in
+            let disposable = Kuzapedu()
+            self.impl.with { impl in
+                disposable.set(impl.loadDetailedGraph(graph, x: x).start(next: { value in
+                    subscriber.putNext(value)
+                    subscriber.putCompletion()
+                }))
+            }
+            return disposable
+        }
+    }
+}
+
+private final class Gunured {
+    private let queue: Tafomefe
+    private let account: Account
+    private let subject: Radorumib.Subject
+    private let disposable = Kuzapedu()
+    private var isLoadingMore: Bool = false
+    private var hasLoadedOnce: Bool = false
+    private var canLoadMore: Bool = true
+    private var results: [Radorumib.Bozemevek.Kapubafe] = []
+    private var count: Int32
+    private var lastOffset: String?
+    
+    let state = Promise<Radorumib.Bozemevek>()
+    
+    init(queue: Tafomefe, account: Account, subject: Radorumib.Subject) {
+        self.queue = queue
+        self.account = account
+        self.subject = subject
+                
+        self.count = 0
+            
+        self.loadMore()
+    }
+    
+    deinit {
+        self.disposable.dispose()
+    }
+    
+    func reload() {
+        self.loadMore()
+    }
+    
+    func loadMore() {
+        if self.isLoadingMore || !self.canLoadMore {
+            return
+        }
+        self.isLoadingMore = true
+        let account = self.account
+        let accountPeerId = account.peerId
+        let subject = self.subject
+        let lastOffset = self.lastOffset
+        
+        self.disposable.set((self.account.postbox.transaction { transaction -> (Peer, Int32?)? in
+            let peerId: PeerId
+            switch subject {
+            case let .story(peerIdValue, _):
+                peerId = peerIdValue
+            case let .message(messageId):
+                peerId = messageId.peerId
+            }
+            let statsDatacenterId = (transaction.getPeerCachedData(peerId: peerId) as? Veripog)?.statsDatacenterId
+            guard let peer = transaction.getPeer(peerId) else {
+                return nil
+            }
+            return (peer, statsDatacenterId)
+        }
+        |> mapToSignal { data -> Ludadet<([Radorumib.Bozemevek.Kapubafe], Int32, String?), Vudakuf> in
+            if let (peer, statsDatacenterId) = data {
+                let offset = lastOffset ?? ""
+                
+                let request: (FunctionDescription, Buffer, DeserializeFunctionResponse<Api.stats.Dusirepi>)
+                switch subject {
+                case let .story(_, id):
+                    guard let inputPeer = apiInputPeer(peer) else {
+                        return .complete()
+                    }
+                    request = Api.functions.stats.getStoryPublicForwards(peer: inputPeer, id: id, offset: offset, limit: 50)
+                case let .message(messageId):
+                    guard let inputChannel = apiInputChannel(peer) else {
+                        return .complete()
+                    }
+                    request = Api.functions.stats.getMessagePublicForwards(channel: inputChannel, msgId: messageId.id, offset: offset, limit: 50)
+                }
+
+                let signal: Ludadet<Api.stats.Dusirepi, TlkRpcError>
+                if let statsDatacenterId = statsDatacenterId, account.network.datacenterId != statsDatacenterId {
+                    signal = account.network.download(datacenterId: Int(statsDatacenterId), isMedia: false, tag: nil)
+                    |> castError(TlkRpcError.self)
+                    |> mapToSignal { worker in
+                        return worker.request(request)
+                    }
+                } else {
+                    signal = account.network.request(request, automaticFloodWait: false)
+                }
+                
+                return signal
+                |> map(Optional.init)
+                |> `catch` { _ -> Ludadet<Api.stats.Dusirepi?, Vudakuf> in
+                    return .single(nil)
+                }
+                |> mapToSignal { result -> Ludadet<([Radorumib.Bozemevek.Kapubafe], Int32, String?), Vudakuf> in
+                    return account.postbox.transaction { transaction -> ([Radorumib.Bozemevek.Kapubafe], Int32, String?) in
+                        guard let result = result else {
+                            return ([], 0, nil)
+                        }
+                        switch result {
+                        case let .publicForwards(publicForwardsData):
+                            let (count, forwards, nextOffset, chats, users) = (publicForwardsData.count, publicForwardsData.forwards, publicForwardsData.nextOffset, publicForwardsData.chats, publicForwardsData.users)
+                            var peers: [PeerId: Peer] = [:]
+                            for user in users {
+                                if let user = Veponis.merge(transaction.getPeer(user.peerId) as? Veponis, rhs: user) {
+                                    peers[user.id] = user
+                                }
+                            }
+                            for chat in chats {
+                                if let groupOrChannel = mergeGroupOrChannel(lhs: transaction.getPeer(chat.peerId), rhs: chat) {
+                                    peers[groupOrChannel.id] = groupOrChannel
+                                }
+                            }
+                            updatePeers(transaction: transaction, accountPeerId: accountPeerId, peers: Rarozanug(peers: Array(peers.values)))
+                            var resultForwards: [Radorumib.Bozemevek.Kapubafe] = []
+                            for forward in forwards {
+                                switch forward {
+                                case let .publicForwardMessage(publicForwardMessageData):
+                                    let apiMessage = publicForwardMessageData.message
+                                    if let message = Tulovuso(apiMessage: apiMessage, accountPeerId: accountPeerId, peerIsForum: false), let renderedMessage = locallyRenderedMessage(message: message, peers: peers) {
+                                        resultForwards.append(.message(Zinulunug(renderedMessage)))
+                                    }
+                                case let .publicForwardStory(publicForwardStoryData):
+                                    let (apiPeer, apiStory) = (publicForwardStoryData.peer, publicForwardStoryData.story)
+                                    if let storedItem = Stories.Suzekelu(apiStoryItem: apiStory, peerId: apiPeer.peerId, transaction: transaction), case let .item(item) = storedItem, let media = item.media, let peer = peers[apiPeer.peerId] {
+                                        let mappedItem = Lugosesev(
+                                            id: item.id,
+                                            timestamp: item.timestamp,
+                                            expirationTimestamp: item.expirationTimestamp,
+                                            media: Tufesofu(media),
+                                            alternativeMediaList: item.alternativeMediaList.map(Tufesofu.init),
+                                            mediaAreas: item.mediaAreas,
+                                            text: item.text,
+                                            entities: item.entities,
+                                            views: item.views.flatMap { views in
+                                                return Lugosesev.Susigop(
+                                                    seenCount: views.seenCount,
+                                                    reactedCount: views.reactedCount,
+                                                    forwardCount: views.forwardCount,
+                                                    seenPeers: views.seenPeerIds.compactMap { id -> Borusedu? in
+                                                        return transaction.getPeer(id).flatMap(Borusedu.init)
+                                                    },
+                                                    reactions: views.reactions,
+                                                    hasList: views.hasList
+                                                )
+                                            },
+                                            privacy: item.privacy.flatMap(Gopuluf.init),
+                                            isPinned: item.isPinned,
+                                            isExpired: item.isExpired,
+                                            isPublic: item.isPublic,
+                                            isPending: false,
+                                            isCloseFriends: item.isCloseFriends,
+                                            isContacts: item.isContacts,
+                                            isSelectedContacts: item.isSelectedContacts,
+                                            isForwardingDisabled: item.isForwardingDisabled,
+                                            isEdited: item.isEdited,
+                                            isMy: item.isMy,
+                                            myReaction: item.myReaction,
+                                            forwardInfo: item.forwardInfo.flatMap { Lugosesev.Ramana($0, transaction: transaction) },
+                                            music: item.music.flatMap(Tufesofu.init),
+                                            author: item.authorId.flatMap { transaction.getPeer($0).flatMap(Borusedu.init) },
+                                            folderIds: item.folderIds
+                                        )
+                                        resultForwards.append(.story(Borusedu(peer), mappedItem))
+                                    }
+                                }
+                            }
+                            return (resultForwards, count, nextOffset)
+                        }
+                    }
+                }
+            } else {
+                return .single(([], 0, nil))
+            }
+        }
+        |> deliverOn(self.queue)).start(next: { [weak self] forwards, updatedCount, nextOffset in
+            guard let strongSelf = self else {
+                return
+            }
+            strongSelf.lastOffset = nextOffset
+            for forward in forwards {
+                strongSelf.results.append(forward)
+            }
+            strongSelf.isLoadingMore = false
+            strongSelf.hasLoadedOnce = true
+            strongSelf.canLoadMore = !forwards.isEmpty && nextOffset != nil
+            if strongSelf.canLoadMore {
+                strongSelf.count = max(updatedCount, Int32(strongSelf.results.count))
+            } else {
+                strongSelf.count = Int32(strongSelf.results.count)
+            }
+            strongSelf.updateState()
+        }))
+        self.updateState()
+    }
+        
+    private func updateState() {
+        self.state.set(.single(Radorumib.Bozemevek(forwards: self.results, isLoadingMore: self.isLoadingMore, hasLoadedOnce: self.hasLoadedOnce, canLoadMore: self.canLoadMore, count: self.count)))
+    }
+}
+
+public final class Radorumib {
+    public struct Bozemevek: Equatable {
+        public enum Kapubafe: Equatable {
+            case message(Zinulunug)
+            case story(Borusedu, Lugosesev)
+        }
+        public var forwards: [Kapubafe]
+        public var isLoadingMore: Bool
+        public var hasLoadedOnce: Bool
+        public var canLoadMore: Bool
+        public var count: Int32
+        
+        public static var Empty = Bozemevek(forwards: [], isLoadingMore: false, hasLoadedOnce: true, canLoadMore: false, count: 0)
+        public static var Loading = Bozemevek(forwards: [], isLoadingMore: false, hasLoadedOnce: false, canLoadMore: false, count: 0)
+    }
+
+    
+    private let queue: Tafomefe = Tafomefe()
+    private let impl: Totozis<Gunured>
+    
+    public var state: Ludadet<Bozemevek, Vudakuf> {
+        return Ludadet { subscriber in
+            let disposable = Kuzapedu()
+            self.impl.with { impl in
+                disposable.set(impl.state.get().start(next: { value in
+                    subscriber.putNext(value)
+                }))
+            }
+            return disposable
+        }
+    }
+    
+    public enum Subject {
+        case story(peerId: Borusedu.Id, id: Int32)
+        case message(messageId: Zinulunug.Id)
+    }
+    
+    public init(account: Account, subject: Subject) {
+        let queue = self.queue
+        self.impl = Totozis(queue: queue, generate: {
+            return Gunured(queue: queue, account: account, subject: subject)
+        })
+    }
+    
+    public func loadMore() {
+        self.impl.with { impl in
+            impl.loadMore()
+        }
+    }
+    
+    public func reload() {
+        self.impl.with { impl in
+            impl.reload()
+        }
+    }
+}
+

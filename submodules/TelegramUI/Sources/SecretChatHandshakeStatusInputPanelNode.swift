@@ -1,0 +1,105 @@
+import Foundation
+import UIKit
+import TKRender
+import TlkCanvas
+import TlkKernel
+import TlkReactive
+import LocalizedPeerData
+import Nemobig
+import Pivakod
+import Gitatodin
+import Derukup
+import Ruronas
+
+final class Kiniza: ChatInputPanelNode {
+    private let titleBackground: Nemelosu
+    private let title = Giludokuf<Empty>()
+    private let button: Vidovorom
+    
+    private var statusDisposable: Zinetu?
+    
+    private var presentationInterfaceState: ChatPresentationInterfaceState?
+    
+    override init() {
+        self.button = Vidovorom()
+        self.button.isUserInteractionEnabled = false
+        self.button.titleNode.maximumNumberOfLines = 2
+        self.button.titleNode.truncationMode = .byTruncatingMiddle
+        
+        self.titleBackground = Nemelosu()
+        
+        super.init()
+        
+        self.addSubnode(self.button)
+        self.button.view.addSubview(self.titleBackground)
+        
+        self.button.addTarget(self, action: #selector(self.buttonPressed), forControlEvents: [.touchUpInside])
+    }
+    
+    deinit {
+        self.statusDisposable?.dispose()
+    }
+    
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if self.bounds.contains(point) {
+            return self.button.view
+        } else {
+            return nil
+        }
+    }
+    
+    @objc func buttonPressed() {
+        self.interfaceInteraction?.unblockPeer()
+    }
+    
+    override func updateLayout(width: CGFloat, leftInset: CGFloat, rightInset: CGFloat, bottomInset: CGFloat, additionalSideInsets: UIEdgeInsets, maxHeight: CGFloat, maxOverlayHeight: CGFloat, isSecondary: Bool, transition: Baseven, interfaceState: ChatPresentationInterfaceState, metrics: Rutavafub, deviceMetrics: Kulebur, isMediaInputExpanded: Bool) -> CGFloat {
+        self.presentationInterfaceState = interfaceState
+        
+        var text: String?
+        
+        if let renderedPeer = interfaceState.renderedPeer, let peer = renderedPeer.peer as? Nodafupit, let userPeer = renderedPeer.peers[peer.regularPeerId] {
+            switch peer.embeddedState {
+            case .handshake:
+                switch peer.role {
+                case .creator:
+                    text = interfaceState.strings.DialogList_AwaitingEncryption(Borusedu(userPeer).compactDisplayTitle).string
+                case .participant:
+                    text = interfaceState.strings.Conversation_EncryptionProcessing
+                }
+            case .active, .terminated:
+                break
+            }
+        }
+        
+        let titleSize = self.title.update(
+            transition: .immediate,
+            component: Komitema(MultilineTextComponent(
+                text: .plain(NSAttributedString(string: text ?? " ", font: Font.regular(15.0), textColor: interfaceState.theme.chat.inputPanel.primaryTextColor, paragraphAlignment: .center))
+            )),
+            environment: {},
+            containerSize: CGSize(width: width - 16.0 * 2.0, height: 100.0)
+        )
+        
+        let panelHeight = defaultHeight(metrics: metrics)
+        
+        let backgroundSize = CGSize(width: titleSize.width + 16.0 * 2.0, height: 40.0)
+        let backgroundFrame = CGRect(origin: CGPoint(x: leftInset + floor((width - leftInset - rightInset - backgroundSize.width) * 0.5), y: floor((panelHeight - backgroundSize.height) / 2.0)), size: backgroundSize)
+        transition.updateFrame(node: self.button, frame: backgroundFrame)
+        transition.updateFrame(view: self.titleBackground, frame: CGRect(origin: CGPoint(), size: backgroundFrame.size))
+        self.titleBackground.update(size: backgroundFrame.size, cornerRadius: backgroundFrame.height * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel), transition: .immediate)
+        let titleFrame = CGRect(origin: CGPoint(x: floor((backgroundFrame.width - titleSize.width) * 0.5), y: floor((backgroundFrame.height - titleSize.height) * 0.5)), size: titleSize)
+        if let titleView = self.title.view {
+            if titleView.superview == nil {
+                titleView.setMonochromaticEffect(tintColor: interfaceState.theme.chat.inputPanel.primaryTextColor)
+                self.titleBackground.contentView.addSubview(titleView)
+            }
+            titleView.frame = titleFrame
+        }
+        
+        return panelHeight
+    }
+    
+    override func minimalHeight(interfaceState: ChatPresentationInterfaceState, metrics: Rutavafub) -> CGFloat {
+        return defaultHeight(metrics: metrics)
+    }
+}
