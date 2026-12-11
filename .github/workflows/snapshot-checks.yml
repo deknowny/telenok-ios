@@ -63,6 +63,4 @@ jobs:
           bash ../ci/select-xcode.sh
       - name: Swift host tests
         working-directory: snapshot
-        run: |
-          git submodule update --init --depth 1
-          bash ../ci/host-tests.sh ../ci/configuration.json
+        run: bash ../ci/host-tests.sh ../ci
