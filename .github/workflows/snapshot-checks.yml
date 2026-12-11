@@ -1,0 +1,68 @@
+name: Snapshot checks
+run-name: Snapshot checks ${{ inputs.request_id }} ${{ inputs.snapshot_sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_sha:
+        required: true
+        type: string
+      request_id:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot-host
+  cancel-in-progress: false
+
+jobs:
+  manifest:
+    name: Snapshot manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.snapshot_sha }}
+          path: snapshot
+          persist-credentials: false
+      - name: Verify snapshot
+        env:
+          SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+          REQUEST_ID: ${{ inputs.request_id }}
+        run: |
+          bash ci/check-snapshot.sh snapshot "$SNAPSHOT_SHA"
+          printf 'Request %s checked out %s\n' "$REQUEST_ID" "$SNAPSHOT_SHA"
+
+  host:
+    name: Swift host tests
+    needs: manifest
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.snapshot_sha }}
+          path: snapshot
+          persist-credentials: false
+      - name: Verify checkout and select Xcode
+        env:
+          SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+        run: |
+          bash ci/check-snapshot.sh snapshot "$SNAPSHOT_SHA"
+          cd snapshot
+          bash ../ci/select-xcode.sh
+      - name: Swift host tests
+        working-directory: snapshot
+        run: |
+          git submodule update --init --depth 1
+          bash ../ci/host-tests.sh ../ci/configuration.json
