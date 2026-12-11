@@ -431,6 +431,9 @@ def clean(bazel, arguments):
 
 
 def resolve_codesigning(arguments, base_path, build_configuration, provisioning_profiles_path, additional_codesigning_output_path) -> ResolvedCodesigningData:
+    if getattr(arguments, "unsignedSimulator", False):
+        return ResolvedCodesigningData(aps_environment="development", use_xcode_managed_codesigning=False)
+
     profile_source = None
     if arguments.gitCodesigningRepository is not None:
         password = os.getenv('TELEGRAM_CODESIGNING_GIT_PASSWORD')
@@ -586,6 +589,8 @@ def generate_project(bazel, arguments):
 
 
 def build(bazel, arguments):
+    if arguments.unsignedSimulator and arguments.configuration not in ('debug_sim_arm64', 'release_sim_arm64'):
+        raise SystemExit('--unsignedSimulator requires an arm64 simulator configuration')
     if PostboxImportCheck.run(os.getcwd()) != 0:
         sys.exit(1)
 
@@ -612,6 +617,8 @@ def build(bazel, arguments):
     )
 
     bazel_command_line.set_configuration(arguments.configuration)
+    if arguments.unsignedSimulator:
+        bazel_command_line.set_disable_provisioning_profiles()
     # Telenok fork: Xcode-managed signing has a profile only for the app itself, so it builds without extensions.
     if arguments.disableExtensions or arguments.xcodeManagedCodesigning:
         bazel_command_line.set_disable_extensions()
@@ -738,7 +745,7 @@ def add_vm_lock_arguments(current_parser):
     )
 
 
-def add_codesigning_common_arguments(current_parser: argparse.ArgumentParser):
+def add_codesigning_common_arguments(current_parser: argparse.ArgumentParser, simulator_build=False):
     configuration_group = current_parser.add_mutually_exclusive_group(required=True)
     configuration_group.add_argument(
         '--configurationPath',
@@ -772,6 +779,13 @@ def add_codesigning_common_arguments(current_parser: argparse.ArgumentParser):
             Let Xcode manage your certificates and provisioning profiles.
             ''',
     )
+
+    if simulator_build:
+        codesigning_group.add_argument(
+            '--unsignedSimulator',
+            action='store_true',
+            help='Build an arm64 simulator app without signing credentials or provisioning profiles.',
+        )
 
     current_parser.add_argument(
         '--gitCodesigningType',
@@ -966,7 +980,7 @@ if __name__ == '__main__':
         help='Telenok: CFBundleShortVersionString instead of versions.json "app" (e.g. 1.0 for the App Store).',
         metavar='version'
     )
-    add_project_and_build_common_arguments(buildParser)
+    add_codesigning_common_arguments(buildParser, simulator_build=True)
     buildParser.add_argument(
         '--configuration',
         choices=[

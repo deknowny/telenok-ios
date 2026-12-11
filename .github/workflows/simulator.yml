@@ -1,0 +1,43 @@
+name: ARM64 simulator
+run-name: ARM64 simulator ${{ inputs.snapshot_sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_sha:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot-simulator
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: debug_sim_arm64
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.snapshot_sha }}
+          path: snapshot
+          persist-credentials: false
+      - name: Verify snapshot and select Xcode
+        env:
+          SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+        run: |
+          bash ci/check-snapshot.sh snapshot "$SNAPSHOT_SHA"
+          cd snapshot
+          bash ../ci/select-xcode.sh
+      - name: Build and launch unsigned simulator app
+        working-directory: snapshot
+        run: |
+          git submodule update --init --depth 1
+          bash ../ci/build-simulator.sh ../ci
