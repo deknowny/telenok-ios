@@ -39,6 +39,11 @@ jobs:
         run: |
           bash ci/check-snapshot.sh snapshot "$SNAPSHOT_SHA"
           printf 'Request %s checked out %s\n' "$REQUEST_ID" "$SNAPSHOT_SHA"
+      - name: Portable build checks
+        working-directory: snapshot
+        run: |
+          python3 -I build-system/Make/tests/test_postbox_import_check.py
+          python3 -I build-system/Make/tests/test_icu_import_check.py
 
   host:
     name: Swift host tests
