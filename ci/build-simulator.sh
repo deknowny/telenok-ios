@@ -22,22 +22,3 @@ df -h .
   --configuration=debug_sim_arm64 --buildNumber=100000
 df -h .
 test -s bazel-bin/Telegram/Telegram.ipa
-
-stage=$(mktemp -d)
-unzip -q bazel-bin/Telegram/Telegram.ipa -d "$stage"
-app="$stage/Payload/Telenok.app"
-test -f "$app/Telenok"
-if test -x third-party/mthell-engine/verify-link.sh; then
-  third-party/mthell-engine/verify-link.sh "$app/Frameworks/TelegramUIFramework.framework/TelegramUIFramework"
-fi
-runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(jq -er .xcode versions.json | tr '\.' '-')"
-device=$(xcrun simctl list devices available --json | jq -er --arg runtime "$runtime" '
-  [.devices[$runtime][] |
-   select(.name | startswith("iPhone"))] | first.udid')
-xcrun simctl boot "$device"
-xcrun simctl bootstatus "$device" -b
-xcrun simctl install "$device" "$app"
-bundle=$(jq -er .bundle_id "$control/configuration.json")
-pid=$(xcrun simctl launch "$device" "$bundle" --ui-test | awk '{print $NF}')
-sleep 5
-xcrun simctl spawn "$device" launchctl list | awk -v pid="$pid" '$1 == pid {found=1} END {exit !found}'

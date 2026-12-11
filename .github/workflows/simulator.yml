@@ -36,8 +36,11 @@ jobs:
           bash ci/check-snapshot.sh snapshot "$SNAPSHOT_SHA"
           cd snapshot
           bash ../ci/select-xcode.sh
-      - name: Build and launch unsigned simulator app
+      - name: Build unsigned simulator app
         working-directory: snapshot
         run: |
           git submodule update --init --depth 1
           bash ../ci/build-simulator.sh ../ci
+      - name: Verify and launch simulator app
+        working-directory: snapshot
+        run: bash ../ci/smoke-simulator.sh ../ci
