@@ -1,0 +1,8 @@
+/* Localized versions of Info.plist keys */
+
+"NSCameraUsageDescription" = "Нам це потрібно, щоб ви могли знімати та ділитися фото й відео.";
+"NSPhotoLibraryUsageDescription" = "Нам це потрібно, щоб ви могли ділитися фото та відео з вашої бібліотеки фото.";
+"NSPhotoLibraryAddUsageDescription" = "Нам це потрібно, щоб ви могли зберігати фото та відео до вашої бібліотеки фото.";
+"NSMicrophoneUsageDescription" = "Нам це потрібно, щоб ви могли записувати та ділитися голосовими повідомленнями та відео зі звуком.";
+"NSSiriUsageDescription" = "Надсилайте повідомлення з Siri.";
+"NSFaceIDUsageDescription" = "Розблоковуйте застосунок із Face ID.";

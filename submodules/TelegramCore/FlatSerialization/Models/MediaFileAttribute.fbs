@@ -1,0 +1,85 @@
+include "StickerPackReference.fbs";
+
+namespace Virutaver;
+
+table MediaFileAttribute_FileName {
+    fileName:string (id: 0, required);
+}
+
+table StickerMaskCoords {
+    n:int32 (id: 0);
+    x:float32 (id: 1); 
+    y:float32 (id: 2);
+    zoom:float32 (id: 3);
+}
+
+table MediaFileAttribute_Sticker {
+    displayText:string (id: 0, required);
+    packReference:StickerPackReference (id: 1);
+    maskData:StickerMaskCoords (id: 2);
+}
+
+table MediaFileAttribute_ImageSize {
+    width:int32 (id: 0);
+    height:int32 (id: 1);
+}
+
+table MediaFileAttribute_Animated {
+}
+
+table MediaFileAttribute_Video {
+    duration:float32 (id: 0);
+    width:int32 (id: 1);
+    height:int32 (id: 2);
+    flags:int32 (id: 3);
+    preloadSize:int32 (id: 4);
+    coverTime:float32 (id: 5);
+    videoCodec:string (id: 6);
+}
+
+table MediaFileAttribute_Audio {
+    isVoice:bool (id: 0);
+    duration:int32 (id: 1);
+    title:string (id: 2);
+    performer:string (id: 3);
+    waveform:[ubyte] (id: 4);
+}
+
+table MediaFileAttribute_HasLinkedStickers {
+}
+
+table MediaFileAttribute_HintFileIsLarge {
+}
+
+table MediaFileAttribute_HintIsValidated {
+}
+
+table MediaFileAttribute_NoPremium {
+}
+
+table MediaFileAttribute_CustomEmoji {
+    isPremium:bool (id: 0);
+    isSingleColor:bool (id: 1);
+    alt:string (id: 2, required);
+    packReference:StickerPackReference (id: 3);
+}
+
+union MediaFileAttribute_Value {
+    MediaFileAttribute_FileName,
+    MediaFileAttribute_Sticker,
+    MediaFileAttribute_ImageSize,
+    MediaFileAttribute_Animated,
+    MediaFileAttribute_Video,
+    MediaFileAttribute_Audio,
+    MediaFileAttribute_HasLinkedStickers,
+    MediaFileAttribute_HintFileIsLarge,
+    MediaFileAttribute_HintIsValidated,
+    MediaFileAttribute_NoPremium,
+    MediaFileAttribute_CustomEmoji
+}
+
+table MediaFileAttribute {
+    value:MediaFileAttribute_Value (id: 1, required);
+}
+
+root_type MediaFileAttribute;

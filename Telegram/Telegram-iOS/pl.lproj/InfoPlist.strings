@@ -1,0 +1,8 @@
+/* Localized versions of Info.plist keys */
+
+"NSCameraUsageDescription" = "Potrzebujemy tego, aby można było robić i udostępniać zdjęcia i wideo, a także prowadzić rozmowy wideo.";
+"NSPhotoLibraryUsageDescription" = "Potrzebujemy tego, aby można było udostępniać zdjęcia i wideo ze swojej biblioteki zdjęć.";
+"NSPhotoLibraryAddUsageDescription" = "Potrzebujemy tego, aby można było zapisywać zdjęcia i wideo w swojej bibliotece zdjęć.";
+"NSMicrophoneUsageDescription" = "Potrzebujemy tego, aby można było nagrywać i udostępniać wiadomości głosowe i wideo z dźwiękiem.";
+"NSSiriUsageDescription" = "Możesz użyć Siri do wysyłania wiadomości.";
+"NSFaceIDUsageDescription" = "Możesz użyć Face ID, aby odblokować aplikację.";

@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Generates Sources/PhoneMetadataData.swift from the ObjC libPhoneNumber-iOS metadata of the stock client.
+
+The input is the generated NBMetadataCore.m and NBMetadataCoreMapper.m that lived in submodules/libphonenumber
+until the Swift port replaced it (C-audit 2, stage O1). Only what the Swift port reads is kept: the general number
+description, the prefixes and the number formats. Run against a checkout that still has that directory, e.g.
+
+    git show 034d6b0fdb:submodules/libphonenumber/Sources/NBMetadataCore.m > /tmp/core.m
+    git show 034d6b0fdb:submodules/libphonenumber/Sources/NBMetadataCoreMapper.m > /tmp/mapper.m
+    python3 -I tools/generate_metadata.py /tmp/core.m /tmp/mapper.m > Sources/PhoneMetadataData.swift
+"""
+
+import json
+import re
+import sys
+
+STRING = r'(nil|@"(?:[^"\\]|\\.)*")'
+
+
+def objc_string(token):
+    if token == "nil":
+        return None
+    body = token[2:-1]
+    out = []
+    i = 0
+    while i < len(body):
+        c = body[i]
+        if c == "\\":
+            nxt = body[i + 1]
+            if nxt in ('\\', '"'):
+                out.append(nxt)
+            else:
+                raise ValueError("unsupported escape \\" + nxt)
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def parse_formats(block, prefix):
+    formats = []
+    index = 0
+    while True:
+        array_name = "%s%d_patternArray" % (prefix, index)
+        if array_name + " = " not in block:
+            break
+        leading = [objc_string(m) for m in re.findall(r"\[" + array_name + r" addObject:" + STRING + r"\];", block)]
+        init = re.search(
+            r"NBNumberFormat \*" + prefix + str(index) + r" = \[\[NBNumberFormat alloc\] initWithPattern:" + STRING
+            + r" withFormat:" + STRING + r" withLeadingDigitsPatterns:" + array_name
+            + r" withNationalPrefixFormattingRule:" + STRING + r" whenFormatting:(YES|NO)"
+            + r" withDomesticCarrierCodeFormattingRule:" + STRING + r"\];",
+            block,
+        )
+        if init is None:
+            raise ValueError("format %s%d not parsed" % (prefix, index))
+        item = {"p": objc_string(init.group(1)), "f": objc_string(init.group(2))}
+        if leading:
+            item["l"] = leading
+        rule = objc_string(init.group(3))
+        if rule is not None:
+            item["r"] = rule
+        if init.group(4) == "YES":
+            item["o"] = True
+        formats.append(item)
+        index += 1
+    return formats
+
+
+def field(block, name):
+    m = re.search(r"self\." + name + r" = " + STRING + r";", block)
+    if m is None:
+        raise ValueError("field " + name + " missing")
+    return objc_string(m.group(1))
+
+
+def main():
+    core = open(sys.argv[1], encoding="utf-8").read()
+    mapper = open(sys.argv[2], encoding="utf-8").read()
+
+    regions = {}
+    for m in re.finditer(r"@implementation NBPhoneMetadata(\w+)\n(.*?)\n@end", core, re.S):
+        key, block = m.group(1), m.group(2)
+        desc = re.search(
+            r"self\.generalDesc = \[\[NBPhoneNumberDesc alloc\] initWithNationalNumberPattern:" + STRING
+            + r" withPossibleNumberPattern:" + STRING,
+            block,
+        )
+        region = {"cc": int(re.search(r"self\.countryCode = \[NSNumber numberWithInteger:(\d+)\];", block).group(1))}
+        values = {
+            "ip": field(block, "internationalPrefix"),
+            "np": field(block, "nationalPrefix"),
+            "npp": field(block, "nationalPrefixForParsing"),
+            "nptr": field(block, "nationalPrefixTransformRule"),
+            "ext": field(block, "preferredExtnPrefix"),
+            "gp": objc_string(desc.group(1)),
+            "gpp": objc_string(desc.group(2)),
+        }
+        for k, v in values.items():
+            if v is not None:
+                region[k] = v
+        nf = parse_formats(block, "numberFormats")
+        inf = parse_formats(block, "intlNumberFormats")
+        if nf:
+            region["nf"] = nf
+        if inf:
+            region["inf"] = inf
+        regions[key] = region
+
+    codes = {}
+    for m in re.finditer(r"NSMutableArray \*countryCode(\d+)Array = \[\[NSMutableArray alloc\] init\];\n(.*?)"
+                         r"\[kMapCCode2CN setObject:countryCode\1Array forKey:@\"\1\"\];", mapper, re.S):
+        codes[m.group(1)] = re.findall(r'addObject:@"(\w+)"\]', m.group(2))
+
+    lines = ['{"codes":' + json.dumps(codes, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + ',', '"regions":{']
+    keys = sorted(regions)
+    for i, key in enumerate(keys):
+        tail = "," if i + 1 < len(keys) else ""
+        lines.append(json.dumps(key) + ":" + json.dumps(regions[key], separators=(",", ":"), ensure_ascii=True) + tail)
+    lines.append("}}")
+    text = "\n".join(lines)
+    assert '"##' not in text and "\\##" not in text
+
+    print("// DO NOT EDIT: generated by tools/generate_metadata.py from the stock libPhoneNumber-iOS metadata")
+    print("// (NBMetadataCore.m and NBMetadataCoreMapper.m), the data behind the phone formats shown so far.")
+    print("")
+    print("let phoneMetadataJSON: String = ##\"\"\"")
+    print(text)
+    print("\"\"\"##")
+
+
+if __name__ == "__main__":
+    main()

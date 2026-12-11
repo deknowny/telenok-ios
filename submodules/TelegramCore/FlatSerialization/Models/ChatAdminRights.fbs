@@ -1,0 +1,7 @@
+namespace Virutaver;
+
+table ChatAdminRights {
+    rights:int32 (id: 0);
+}
+
+root_type ChatAdminRights;

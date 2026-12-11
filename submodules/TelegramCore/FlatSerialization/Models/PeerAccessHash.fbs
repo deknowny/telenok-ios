@@ -1,0 +1,18 @@
+namespace Virutaver;
+
+table PeerAccessHash_Personal {
+    accessHash:int64 (id: 0);
+}
+
+table PeerAccessHash_GenericPublic {
+    accessHash:int64 (id: 0);
+}
+
+union PeerAccessHash_Value {
+    PeerAccessHash_Personal,
+    PeerAccessHash_GenericPublic
+}
+
+table PeerAccessHash {
+    value:PeerAccessHash_Value (id: 1, required);
+}

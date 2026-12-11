@@ -1,0 +1,48 @@
+include "PeerId.fbs";
+include "MediaImageRepresentation.fbs";
+include "ChatAdminRights.fbs";
+include "ChatBannedRights.fbs";
+
+namespace Virutaver;
+
+table GroupRole_Creator {
+    rank:string (id: 0);
+}
+
+table GroupRole_Admin {
+    rights:ChatAdminRights (id: 0, required);
+    rank:string (id: 1);
+}
+
+table GroupRole_Member {}
+
+union GroupRole_Value {
+    GroupRole_Creator,
+    GroupRole_Admin,
+    GroupRole_Member
+}
+
+table GroupRole {
+    value:GroupRole_Value (id: 1, required);
+}
+
+table GroupToChannelMigrationReference {
+    peerId:int64 (id: 0);
+    accessHash:int64 (id: 1);
+}
+
+table Group {
+    id:PeerId (id: 0, required);
+    title:string (id: 1, required);
+    photo:[MediaImageRepresentation] (id: 2, required);
+    participantCount:int32 (id: 3);
+    role:GroupRole (id: 4, required);
+    membership:int32 (id: 5);
+    flags:int32 (id: 6);
+    defaultBannedRights:ChatBannedRights (id: 7);
+    migrationReference:GroupToChannelMigrationReference (id: 8);
+    creationDate:int32 (id: 9);
+    version:int32 (id: 10);
+}
+
+root_type Group;

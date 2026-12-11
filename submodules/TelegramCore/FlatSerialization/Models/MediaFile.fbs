@@ -1,0 +1,25 @@
+include "MediaId.fbs";
+include "MediaResource.fbs";
+include "MediaFileAttribute.fbs";
+include "MediaImageRepresentation.fbs";
+include "VideoThumbnail.fbs";
+include "MediaImage.fbs";
+include "PartialMediaReference.fbs";
+
+namespace Virutaver;
+
+table MediaFile {
+    fileId:MediaId (id: 0, required);
+    partialReference:PartialMediaReference (id: 1);
+    resource:MediaResource (id: 2, required);
+    previewRepresentations:[MediaImageRepresentation] (id: 3);
+    videoThumbnails:[VideoThumbnail] (id: 4);
+    videoCover:MediaImage (id: 5);
+    immediateThumbnailData:[ubyte] (id: 6);
+    mimeType:string (id: 7, required);
+    size:int64 (id: 8);
+    attributes:[MediaFileAttribute] (id: 9);
+    alternativeRepresentations:[MediaFile] (id: 10);
+}
+
+root_type MediaFile;

@@ -1,0 +1,18 @@
+{
+  "images": [
+    {
+      "filename": "eyelocked_24@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "eyelocked_24@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

@@ -1,0 +1,17 @@
+/* Localized versions of Info.plist keys */
+
+"CFBundleDisplayName" = "Telenok";
+"NSContactsUsageDescription" = "Telenok syncs your contacts so you can find friends who are already here, on any of your devices.";
+"NSLocationWhenInUseUsageDescription" = "Telenok uses your location only when you share it in a chat or look for places nearby.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "When you choose to share your Live Location with friends in a chat, Telenok needs background access to your location to keep them updated for the duration of the live sharing.";
+"NSLocationAlwaysUsageDescription" = "When you choose to share your live location with friends in a chat, Telenok needs background access to your location to keep them updated for the duration of the live sharing.";
+"NSCameraUsageDescription" = "Telenok needs this so that you can take and share photos and videos and make video calls.";
+"NSPhotoLibraryUsageDescription" = "Telenok needs this so that you can share photos and videos from your library, set chat wallpapers and post stories.";
+"NSPhotoLibraryAddUsageDescription" = "Telenok needs this so that you can save photos and videos to your photo library.";
+"NSMicrophoneUsageDescription" = "Telenok needs this so that you can record voice messages and videos with sound and make calls.";
+"NSMotionUsageDescription" = "Telenok uses your phone's motion so that the camera, QR codes and mini apps can react when you tilt or turn it.";
+"NSSpeechRecognitionUsageDescription" = "Telenok needs this to transcribe voice messages when you ask for it.";
+"NSSiriUsageDescription" = "Siri can send and read Telenok messages for you.";
+"NSFaceIDUsageDescription" = "Face ID lets you open Telenok when a passcode is set.";
+"NSBluetoothAlwaysUsageDescription" = "To send messages through nearby phones when you have no signal, and to help them the same way.";
+"NSLocalNetworkUsageDescription" = "To pass messages quickly to phones nearby.";
