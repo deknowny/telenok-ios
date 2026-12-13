@@ -1,7 +1,7 @@
 # TelenokRustMedia
 
-Media on Rust (OD-350, group 11): the app's only path for video stickers (WebM/VP9) and voice messages (Ogg Opus
-write, trim; AudioToolbox Opus). Design, proofs and gates: [docs/media-rust.md](../../docs/media-rust.md).
+Swift wrappers for media decoding and playback through the
+[mthell media interface](../../third-party/mthell-engine/include/mthell_media.h).
 
 - `Core/` (TelenokRustMediaCore): YUV(A) to BGRA with vImage; `TelenokPlaybackPCM` — the player's audio format,
   chunks, 48→44.1 kHz resample, ExtAudioFile decode. Pure Swift + system frameworks, host test.
